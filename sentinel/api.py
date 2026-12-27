@@ -8,6 +8,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import connect
 from .detect import alerts
 from .netinfo import snapshot
+from . import exposure
 from .intel import enrich, lookup
 from pydantic import BaseModel, Field
 from .blocking import listing, request_block, request_unblock
@@ -73,3 +74,7 @@ def reputation(ip: str):
         return lookup(ip)
     except ValueError:
         raise HTTPException(400, "Not a valid IP address")
+
+@app.get("/api/exposure", dependencies=[Depends(auth)])
+def public_exposure():
+    return exposure.lookup()
