@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Digital Sentinel</title>
+<style>
+:root{color-scheme:dark}body{margin:auto;max-width:60rem;padding:1.5rem;background:#101d2b;color:#e4edf5;font:15px/1.5 "Segoe UI",sans-serif}
+h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3f55}
+.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
+</style>
+<h1>Digital Sentinel</h1>
+<p><label>Access token <input id="t" type="password"></label> <button id="go">Connect</button></p>
+<p id="sum" role="status">Enter your token to see the last 24 hours.</p>
+<h2>Alerts</h2><div><table id="a"></table></div>
+<h2>Recent inbound events</h2><div><table id="e"></table></div>
+<script>
+const $=id=>document.getElementById(id);let token="";
+function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();
+ r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(v==="High"||v==="Medium")c.className=v;tr.append(c)})})}
+async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Token":token}});
+ if(!r.ok){$("sum").textContent=r.status==401?"Wrong token.":"Server error "+r.status;return}
+ const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
+ table($("a"),["Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
+ table($("e"),["Time","Source","Port","Protocol","Action"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]))}
+ catch{$("sum").textContent="Cannot reach the API."}}
+$("go").onclick=()=>{token=$("t").value;load()};setInterval(load,5000);
+</script>

@@ -1,0 +1,41 @@
+import ipaddress, os, secrets, socket
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import psutil
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from .core import connect
+from .detect import alerts
+
+app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+def auth(x_token: str = Header("")):
+    expected = os.getenv("SENTINEL_TOKEN", "")
+    if len(expected) < 16 or not secrets.compare_digest(x_token.encode(), expected.encode()):
+        raise HTTPException(401, "Invalid token")
+
+def external(rows):
+    """Inbound events that did not come from this laptop itself."""
+    own = {ipaddress.ip_address(a.address.split("%")[0])
+           for addrs in psutil.net_if_addrs().values() for a in addrs
+           if a.family in (socket.AF_INET, socket.AF_INET6)}
+    for r in rows:
+        src = ipaddress.ip_address(r["src_ip"])
+        if r["path"] == "RECEIVE" and not (src.is_loopback or src in own):
+            yield r
+
+@app.get("/")
+def page():
+    return FileResponse(Path(__file__).with_name("dashboard.html"))
+
+@app.get("/api/overview", dependencies=[Depends(auth)])
+def overview():
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    with connect() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=? ORDER BY ts DESC", (since,))]
+    inbound = list(external(rows))
+    return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
+            "blocked": sum(r["action"] == "DROP" for r in inbound),
+            "alerts": alerts(inbound), "recent": inbound[:100]}
