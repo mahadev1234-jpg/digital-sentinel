@@ -7,6 +7,7 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h1>Digital Sentinel</h1>
 <p><label>Access token <input id="t" type="password"></label> <button id="go">Connect</button></p>
 <p id="sum" role="status">Enter your token to see the last 24 hours.</p>
+<h2>Your network</h2><p id="srv"></p><div><table id="n"></table></div>
 <h2>Alerts</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
@@ -19,5 +20,8 @@ async function load(){if(!token)return;try{const r=await fetch("/api/overview",{
  table($("a"),["Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
  table($("e"),["Time","Source","Port","Protocol","Action"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]))}
  catch{$("sum").textContent="Cannot reach the API."}}
-$("go").onclick=()=>{token=$("t").value;load()};setInterval(load,5000);
+async function net(){if(!token)return;try{const r=await fetch("/api/network",{headers:{"X-Token":token}});if(!r.ok)return;const d=await r.json();
+ $("srv").textContent=`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`;
+ table($("n"),["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}catch{$("srv").textContent="Network details unavailable."}}
+$("go").onclick=()=>{token=$("t").value;load();net()};setInterval(net,60000);setInterval(load,5000);
 </script>

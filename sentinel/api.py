@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import connect
 from .detect import alerts
+from .netinfo import snapshot
 
 app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -39,3 +40,7 @@ def overview():
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
             "alerts": alerts(inbound), "recent": inbound[:100]}
+
+@app.get("/api/network", dependencies=[Depends(auth)])
+def network():
+    return snapshot()
