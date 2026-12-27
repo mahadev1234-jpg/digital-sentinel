@@ -8,6 +8,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import connect
 from .detect import alerts
 from .netinfo import snapshot
+from .intel import enrich, lookup
 from pydantic import BaseModel, Field
 from .blocking import listing, request_block, request_unblock
 
@@ -41,7 +42,7 @@ def overview():
     inbound = list(external(rows))
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
-            "alerts": alerts(inbound), "recent": inbound[:100]}
+            "alerts": enrich(alerts(inbound)), "recent": inbound[:100]}
 
 @app.get("/api/network", dependencies=[Depends(auth)])
 def network():
@@ -65,3 +66,10 @@ def block(body: Block):
 @app.delete("/api/blocks", dependencies=[Depends(auth)])
 def unblock(ip: str):
     request_unblock(ip)
+
+@app.get("/api/reputation", dependencies=[Depends(auth)])
+def reputation(ip: str):
+    try:
+        return lookup(ip)
+    except ValueError:
+        raise HTTPException(400, "Not a valid IP address")

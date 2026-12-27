@@ -9,6 +9,7 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <p id="sum" role="status">Enter your token to see the last 24 hours.</p>
 <h2>Your network</h2><p id="srv"></p><div><table id="n"></table></div>
 <h2>Blocked addresses</h2><p><input id="ip" placeholder="IP address" aria-label="IP address"> <select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select> <button id="blk">Block</button></p><p id="msg" role="status"></p><div><table id="b"></table></div>
+<h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
 <h2>Alerts</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
@@ -34,5 +35,8 @@ $("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value
  const r=await fetch("/api/blocks",{method:"POST",headers:H(),body:JSON.stringify({ip,minutes:m})});
  $("msg").textContent=r.ok?"Block requested.":(await r.json()).detail+"";blocks()};
 setInterval(blocks,5000);
+$("rep").onclick=async()=>{if(!token){$("rmsg").textContent="Connect first.";return}
+ const r=await fetch("/api/reputation?ip="+encodeURIComponent($("rip").value.trim()),{headers:H()});const d=await r.json();
+ $("rmsg").textContent=!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${new Date(d.checked*1000).toLocaleString()} (AbuseIPDB).`};
 $("go").onclick=()=>{token=$("t").value;load();net();blocks()};setInterval(net,60000);setInterval(load,5000);
 </script>
