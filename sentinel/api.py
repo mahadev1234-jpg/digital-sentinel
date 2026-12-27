@@ -8,6 +8,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import connect
 from .detect import alerts
 from .netinfo import snapshot
+from pydantic import BaseModel, Field
+from .blocking import listing, request_block, request_unblock
 
 app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -44,3 +46,22 @@ def overview():
 @app.get("/api/network", dependencies=[Depends(auth)])
 def network():
     return snapshot()
+
+class Block(BaseModel):
+    ip: str = Field(max_length=45)
+    minutes: int = Field(ge=1, le=1440)
+
+@app.get("/api/blocks", dependencies=[Depends(auth)])
+def blocks():
+    return listing()
+
+@app.post("/api/blocks", dependencies=[Depends(auth)])
+def block(body: Block):
+    try:
+        request_block(body.ip, body.minutes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.delete("/api/blocks", dependencies=[Depends(auth)])
+def unblock(ip: str):
+    request_unblock(ip)

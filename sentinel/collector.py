@@ -1,6 +1,7 @@
 """Run elevated: python -m sentinel.collector [log path]"""
 import os, sys, time
 from .core import collect
+from .blocking import process
 
 def main():
     default = os.path.expandvars(r"%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log")
@@ -11,6 +12,7 @@ def main():
             n = collect(log + ".old") + collect(log)
             if n:
                 print(f"{n} new events")
+            process()
         except PermissionError:
             sys.exit("Permission denied. Run this from an elevated PowerShell.")
         except OSError as e:
