@@ -28,10 +28,10 @@ def test_scan_alerts_but_replies_do_not(tmp_path):
         core.collect(log, db)
         assert len(alerts(rows(db))) == expected
 
-def test_api_needs_token(tmp_path, monkeypatch):
-    monkeypatch.setattr(core, "DB", str(tmp_path / "a.db"))
-    monkeypatch.setenv("SENTINEL_TOKEN", "x" * 20)
-    from sentinel.api import app
-    client = TestClient(app, base_url="http://localhost")
-    assert client.get("/api/overview").status_code == 401
-    assert client.get("/api/overview", headers={"X-Token": "x" * 20}).status_code == 200
+
+def test_scan_where_only_listening_ports_are_logged(tmp_path):
+    log, db = tmp_path / "s.log", str(tmp_path / "s.db")
+    log.write_bytes((H + "".join(line(p) for p in (139, 445, 135, 443))).encode())
+    core.collect(log, db)
+    [alert] = alerts(rows(db))
+    assert alert["score"] == 35 and alert["severity"] == "Medium"

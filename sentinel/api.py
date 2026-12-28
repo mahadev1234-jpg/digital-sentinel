@@ -1,13 +1,15 @@
-import ipaddress, os, secrets, socket
+import ipaddress, os, socket
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import psutil
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import connect
 from .detect import alerts
 from .netinfo import snapshot
+from . import auth as accounts
+from pydantic import BaseModel, Field
 from . import exposure
 from .intel import enrich, lookup
 from pydantic import BaseModel, Field
@@ -16,10 +18,26 @@ from .blocking import listing, request_block, request_unblock
 app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
-def auth(x_token: str = Header("")):
-    expected = os.getenv("SENTINEL_TOKEN", "")
-    if len(expected) < 16 or not secrets.compare_digest(x_token.encode(), expected.encode()):
-        raise HTTPException(401, "Invalid token")
+def auth(x_sentinel: str = Header(""), sentinel_session: str = Cookie("")):
+    # The custom header stops other websites from using the cookie.
+    if x_sentinel != "1" or not accounts.valid(sentinel_session):
+        raise HTTPException(401, "Sign in first")
+
+class Login(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+@app.post("/api/login")
+def sign_in(body: Login, response: Response, x_sentinel: str = Header("")):
+    token = accounts.login(body.username, body.password) if x_sentinel == "1" else None
+    if not token:
+        raise HTTPException(401, "Wrong username or password, or too many attempts. Wait 15 minutes after 5 failures.")
+    response.set_cookie("sentinel_session", token, max_age=accounts.SESSION, httponly=True, samesite="strict")
+
+@app.post("/api/logout", dependencies=[Depends(auth)])
+def sign_out(response: Response, sentinel_session: str = Cookie("")):
+    accounts.logout(sentinel_session)
+    response.delete_cookie("sentinel_session")
 
 def external(rows):
     """Inbound events that did not come from this laptop itself."""

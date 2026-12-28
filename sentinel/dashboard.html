@@ -5,8 +5,9 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 .High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
 </style>
 <h1>Digital Sentinel</h1>
-<p><label>Access token <input id="t" type="password"></label> <button id="go">Connect</button></p>
-<p id="sum" role="status">Enter your token to see the last 24 hours.</p>
+<form id="login"><label>Username <input id="user" autocomplete="username" required></label> <label>Password <input id="pw" type="password" autocomplete="current-password" required></label> <button>Sign in</button></form>
+<p><button id="out" hidden>Sign out</button></p>
+<p id="sum" role="status">Sign in to see the last 24 hours.</p>
 <h2>Your network</h2><p id="srv"></p><div><table id="n"></table></div>
 <h2>Blocked addresses</h2><p><input id="ip" placeholder="IP address" aria-label="IP address"> <select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select> <button id="blk">Block</button></p><p id="msg" role="status"></p><div><table id="b"></table></div>
 <h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
@@ -14,35 +15,40 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Alerts</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
-const $=id=>document.getElementById(id);let token="";
+const $=id=>document.getElementById(id);let token=false;
 function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();
  r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(v==="High"||v==="Medium")c.className=v;tr.append(c)})})}
-async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Token":token}});
- if(!r.ok){$("sum").textContent=r.status==401?"Wrong token.":"Server error "+r.status;return}
+async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Sentinel":"1"}});
+ if(r.status==401)signed(false);if(!r.ok){$("sum").textContent=r.status==401?"Session ended. Sign in again.":"Server error "+r.status;return}
  const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
  table($("a"),["Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
  table($("e"),["Time","Source","Port","Protocol","Action"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]))}
  catch{$("sum").textContent="Cannot reach the API."}}
-async function net(){if(!token)return;try{const r=await fetch("/api/network",{headers:{"X-Token":token}});if(!r.ok)return;const d=await r.json();
+async function net(){if(!token)return;try{const r=await fetch("/api/network",{headers:{"X-Sentinel":"1"}});if(!r.ok)return;const d=await r.json();
  $("srv").textContent=`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`;
  table($("n"),["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}catch{$("srv").textContent="Network details unavailable."}}
-let armed="";const H=()=>({"X-Token":token,"Content-Type":"application/json"});
+let armed="";const H=()=>({"X-Sentinel":"1","Content-Type":"application/json"});
 async function blocks(){if(!token)return;const r=await fetch("/api/blocks",{headers:H()});if(!r.ok)return;const d=await r.json();
  table($("b"),["Address","Status","Expires","Note"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-"]));
  d.forEach((x,i)=>{if(x.status=="active"||x.status=="pending"){const u=document.createElement("button");u.textContent="Unblock";u.onclick=async()=>{await fetch("/api/blocks?ip="+encodeURIComponent(x.ip),{method:"DELETE",headers:H()});blocks()};$("b").rows[i+1].insertCell().append(u)}})}
 const reset=()=>{armed="";$("blk").textContent="Block"};$("ip").oninput=$("min").onchange=reset;
-$("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!token){$("msg").textContent="Connect first.";return}
+$("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!token){$("msg").textContent="Sign in first.";return}
  if(armed!==ip+m){armed=ip+m;$("blk").textContent=`Confirm: block ${ip} for ${m} min`;return}reset();
  const r=await fetch("/api/blocks",{method:"POST",headers:H(),body:JSON.stringify({ip,minutes:m})});
  $("msg").textContent=r.ok?"Block requested.":(await r.json()).detail+"";blocks()};
 setInterval(blocks,5000);
-$("rep").onclick=async()=>{if(!token){$("rmsg").textContent="Connect first.";return}
+$("rep").onclick=async()=>{if(!token){$("rmsg").textContent="Sign in first.";return}
  const r=await fetch("/api/reputation?ip="+encodeURIComponent($("rip").value.trim()),{headers:H()});const d=await r.json();
  $("rmsg").textContent=!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${new Date(d.checked*1000).toLocaleString()} (AbuseIPDB).`};
-$("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Connect first.";return}
+$("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Sign in first.";return}
  const r=await fetch("/api/exposure",{headers:H()});if(!r.ok){$("xmsg").textContent="Lookup failed.";return}const d=await r.json();
  if(d.status=="unknown"){$("xmsg").textContent="Unknown: "+d.note;return}
  const list=a=>a.join(", ")||"none listed",when=new Date(d.checked*1000).toLocaleString();
  $("xmsg").textContent=(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${when} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`};
-$("go").onclick=()=>{token=$("t").value;load();net();blocks()};setInterval(net,60000);setInterval(load,5000);
+function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
+const start=()=>{signed(true);load();net();blocks()};
+$("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
+ $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
+$("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};
+fetch("/api/overview",{headers:H()}).then(r=>{if(r.ok)start()});setInterval(net,60000);setInterval(load,5000);
 </script>

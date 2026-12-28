@@ -1,108 +1,111 @@
-# PhishShield
+# Digital Sentinel
 
-Automatic phishing protection that runs in the background: a local Python backend
-(FastAPI) + a Chrome Manifest V3 extension. Every page you open is checked
-automatically; dangerous ones are replaced by a warning page.
+A local network monitoring and response tool for a Windows laptop. It reads the Windows Defender Firewall log, detects port scanning, explains each alert and lets you block an address for a limited time.
 
-**Status: working MVP (background protection).** Detection currently = your
-original scoring (`legacy/detector.py`, reproduced in `backend/app/engine/legacy.py`
-and proven identical by tests). Threat intelligence, the improved engine and your
-dashboard are added in the following phases.
+Version 1. It is not yet a full security platform (see Roadmap).
 
-## 1. Install (one time)
+## Features
 
-```bash
-cd phishshield
-python -m venv .venv
-# Windows:  .venv\Scripts\activate        macOS/Linux:  source .venv/bin/activate
+- Collects firewall events, keeping identical packets and avoiding duplicates after restarts
+- Detects port scans and shows why each alert was raised
+- Shows interfaces, public IP, gateway and DNS, and records address changes
+- Signs you in with an Argon2 password hash, expiring sessions and a lockout after 5 wrong passwords
+- Blocks an IP temporarily, after confirmation, and verifies the Windows rule
+- Checks a public IP's reputation with AbuseIPDB
+- Shows what Shodan InternetDB records about your public IP
+
+## How it works
+
+```
+Windows Firewall log -> collector (Administrator) -> SQLite <- API (normal user) <- dashboard
+                              |
+                        firewall rules
+```
+
+The dashboard only requests a block. The collector validates it again, applies it, reads it back and removes it when it expires.
+
+## Setup
+
+Tested on Windows 11 with Python 3.11. A newer Python is recommended.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+pytest
+python -m sentinel.auth   # create your account
 ```
 
-## 2. Start the backend automatically at every login
+Enable firewall logging once, in an Administrator PowerShell:
 
-```bash
-python scripts/install_autostart.py install      # installs + starts it now
-python scripts/install_autostart.py status       # should print: backend is RUNNING
+```powershell
+Set-NetFirewallProfile -Profile Domain,Private,Public -LogAllowed True -LogBlocked True -LogMaxSizeKilobytes 16384
+Get-NetFirewallProfile | Format-Table Name,LogFileName
 ```
 
-No administrator rights needed. Windows: a hidden script in your Startup folder.
-macOS: a launchd agent. Linux: a systemd user service. Logs: `logs/backend.log`.
-Remove with `python scripts/install_autostart.py uninstall`.
+## Run
 
-## 3. Load the extension
+Collector, in an Administrator PowerShell, from the project folder:
 
-1. Chrome -> `chrome://extensions` -> turn on **Developer mode**.
-2. **Load unpacked** -> choose the `extension/` folder.
-3. `python scripts/show_token.py` -> copy the token.
-4. Extension icon -> **Settings & pairing** -> paste the token -> **Save** -> **Test connection**.
+```powershell
+.\.venv\Scripts\python.exe -m sentinel.collector
+```
 
-## 4. Try it (harmless test URLs)
+If your log is not in the default System32 location, add its path to the command.
 
-| Open this | Expected |
+Dashboard, in a normal PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn sentinel.api:app --host 127.0.0.1 --port 8001
+```
+
+Open http://127.0.0.1:8001 and sign in. Run `python -m sentinel.auth` again to reset the password.
+
+Optional reputation lookups need a free AbuseIPDB key. Set it before starting the server, and never commit it. Run this line by itself:
+
+```powershell
+$env:ABUSEIPDB_KEY = (Read-Host "Paste key").Trim()
+```
+
+## Detection
+
+Scored per source over 60 seconds. An alert needs 35 points.
+
+| Evidence | Points |
 |---|---|
-| `https://www.example.com` | opens normally |
-| `http://secure.login.verify-account.paypal.com.update.bank-confirm.invalid/signin?password=reset` | **DANGEROUS WEBSITE BLOCKED** page (the `.invalid` domain can never resolve, so nothing real is contacted) |
+| 10 or more ports | 35 |
+| 4 to 9 ports | 25 |
+| 20 or more attempts | 15 |
+| Sensitive port (22, 445, 3389, 5985) | 10 |
+| Some traffic allowed | 10 |
+| Stored AbuseIPDB score of 50 or more | 20 |
 
-On the warning page: **Go back** leaves; **Proceed anyway** allows that exact URL, in
-that tab, once, for 60 seconds.
+Medium is 35 to 59, High 60 to 79 and Critical 80 or more. Confidence is shown separately.
 
-## What the extension can and cannot do (be honest about this)
+## A real test finding
 
-* Chrome MV3 does not let an extension pause a navigation while it waits for a network
-  answer, and the blocking `webRequest` API is limited to enterprise-managed browsers.
-  So: on every top-level navigation we ask the backend and, if the verdict is *block*,
-  replace the tab with the warning page. For a brand-new dangerous URL the browser may
-  already have started loading for a few hundred milliseconds. Repeat visits are decided
-  from a cache. (Phase 6 adds optional pre-request `declarativeNetRequest` rules.)
-* Protects **Chrome (and Chromium browsers that load it) only**. Not other browsers, not
-  other apps (mail clients, desktop apps).
-* If the backend is down: URLs previously blocked stay blocked (saved as hashes);
-  unknown URLs open normally and the icon shows **?** (fail-open, otherwise browsing
-  would break). Protection is not active while the backend is off.
-* Current detection is the original heuristic score. Known weaknesses (see the Phase 1
-  audit): long URLs score high, trusted sites with many "login"-style words can be
-  over-scored, Punycode/percent-encoded tricks are not detected. Only scores >= 100
-  are blocked; 60-99 are allowed. If a legitimate site gets blocked, add its host to
-  `data/allowlist.txt` (one hostname per line; subdomains included).
+An Nmap scan of 1,000 ports from a phone produced log entries for only six, most likely those with a program listening. The original 10-port rule raised no alert, so a 4-port rule was added.
 
-## Permissions the extension asks for
+## Data sent to other services
 
-| Permission | Why |
-|---|---|
-| `webNavigation` | learn which URL a tab is navigating to |
-| `storage` | save your settings, token, and short-lived state |
-| host `http://127.0.0.1:8000/*`, `http://localhost:8000/*` | talk to *your* backend only; no access to websites' content |
+| Service | What is sent | When |
+|---|---|---|
+| api.ipify.org, checkip.amazonaws.com | Your request (reveals your public IP) | While the dashboard is connected, or on an exposure check |
+| AbuseIPDB | The public IP you enter | When you click Check |
+| Shodan InternetDB (non-commercial use) | Your public IP | When you click the exposure button |
 
-It does not read page content, cookies or history, and has no access to any website.
+## Safety and limitations
 
-## Security design (summary)
-
-* Backend binds to `127.0.0.1`, rejects unexpected `Host` headers (DNS-rebinding),
-  sends no CORS headers, requires a secret token on every call, rate-limits requests.
-* The backend never fetches submitted URLs (no SSRF surface); only parses them.
-* Strict URL validation (http/https only, length/control-character checks).
-* SQLite log stores scheme+host+path only (no query strings, tokens or credentials);
-  auto-deleted after 30 days (`PHISHSHIELD_RETENTION_DAYS`).
-* Warning page: opaque id in the URL, text rendered with `textContent` (no HTML injection),
-  Proceed is single-use, tab-bound, URL-bound and expires after 60 s; redirects are re-checked.
-* API keys (later phases) will live only in backend environment variables.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest                                     # 51 backend tests incl. parity with legacy/detector.py
-# extension scenarios against a live backend (needs Node 18+):
-PHISHSHIELD_DATA_DIR=/tmp/ps python scripts/run_backend.py &
-node tests/extension/harness.mjs "$(cat /tmp/ps/token.txt)" http://127.0.0.1:8000
-```
-
-## API
-
-`POST /api/check-url`, `POST /api/analyze`, `POST /api/bypass`, `GET /api/statistics`,
-`GET /api/history`, `GET /api/threats` (token required); `GET /api/health` (public).
+- Only scan devices and networks you own or have permission to test.
+- Blocking refuses your own addresses, gateway and DNS servers.
+- Blocks expire only while the collector is running. Remove all of them with `Get-NetFirewallRule -Group DigitalSentinel | Remove-NetFirewallRule`.
+- The collector runs code from this folder as Administrator, so keep others from writing to it.
+- A source IP does not identify a person.
+- Ports 49152 and above are not included in scan detection.
+- Behind a home router, most internet scans never reach the laptop.
+- The login uses plain HTTP on localhost, so it needs HTTPS before any network access.
+- The dashboard is for local use only. Do not expose it to a network.
 
 ## Roadmap
 
-Phase 2 improved engine · 4 threat intelligence · 6 pre-request blocking ·
-7 connect your dashboard · 8 analytics · 9 hardening · 10 packaging.
+Listening-port audit, incident reports, NIST CSF mapping, failed-login and web detection, React dashboard, cloud deployment and an Android app.
