@@ -12,6 +12,7 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Blocked addresses</h2><p><input id="ip" placeholder="IP address" aria-label="IP address"> <select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select> <button id="blk">Block</button></p><p id="msg" role="status"></p><div><table id="b"></table></div>
 <h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
 <h2>Public exposure</h2><p><button id="exp">Check my public IP</button></p><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p>
+<h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div><table id="s"></table></div>
 <h2>Alerts</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
@@ -45,8 +46,11 @@ $("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Sign in first.";ret
  if(d.status=="unknown"){$("xmsg").textContent="Unknown: "+d.note;return}
  const list=a=>a.join(", ")||"none listed",when=new Date(d.checked*1000).toLocaleString();
  $("xmsg").textContent=(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${when} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`};
+async function surface(){if(!token)return;const r=await fetch("/api/surface",{headers:H()});if(!r.ok){$("smsg").textContent="Listening programs unavailable.";return}
+ table($("s"),["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
+setInterval(surface,60000);
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks()};
+const start=()=>{signed(true);load();net();blocks();surface()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
  $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
 $("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};

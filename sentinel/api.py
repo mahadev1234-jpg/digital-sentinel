@@ -9,6 +9,7 @@ from .core import connect
 from .detect import alerts
 from .netinfo import snapshot
 from . import auth as accounts
+from .surface import audit
 from pydantic import BaseModel, Field
 from . import exposure
 from .intel import enrich, lookup
@@ -96,3 +97,7 @@ def reputation(ip: str):
 @app.get("/api/exposure", dependencies=[Depends(auth)])
 def public_exposure():
     return exposure.lookup()
+
+@app.get("/api/surface", dependencies=[Depends(auth)])
+def surface():
+    return audit()

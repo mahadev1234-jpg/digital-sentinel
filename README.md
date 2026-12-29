@@ -11,6 +11,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Shows interfaces, public IP, gateway and DNS, and records address changes
 - Signs you in with an Argon2 password hash, expiring sessions and a lockout after 5 wrong passwords
 - Blocks an IP temporarily, after confirmation, and verifies the Windows rule
+- Lists listening programs and flags risky ports (report only)
 - Checks a public IP's reputation with AbuseIPDB
 - Shows what Shodan InternetDB records about your public IP
 
@@ -108,4 +109,4 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 
 ## Roadmap
 
-Listening-port audit, incident reports, NIST CSF mapping, failed-login and web detection, React dashboard, cloud deployment and an Android app.
+Incident reports, NIST CSF mapping, failed-login and web detection, React dashboard, cloud deployment and an Android app.
