@@ -8,6 +8,7 @@ Status meanings
 """
 import time
 from datetime import datetime, timedelta, timezone
+from . import policy
 from .core import connect
 
 ORDER = ("Supported", "Partial", "No evidence", "Gap")
@@ -15,8 +16,6 @@ FUNCTIONS = {"GV": "Govern", "ID": "Identify", "PR": "Protect", "DE": "Detect", 
 
 # Outcomes this tool does not cover: id, outcome in plain words, why, next step
 GAPS = [
-    ("GV.PO-01", "A cybersecurity policy is set and followed", "No written policy",
-     "Write a one-page policy: what is monitored, who responds, how long data is kept"),
     ("ID.AM-01", "Hardware is inventoried", "Other devices on the network are not listed",
      "Add detection of new devices on your own network"),
     ("PR.DS-01", "Stored data is protected", "The database is not encrypted by this tool",
@@ -51,6 +50,12 @@ def assess(incidents, listening, db=None):
         rows.append({"id": code, "outcome": outcome, "status": best if proven else "No evidence",
                      "evidence": evidence, "next": step})
 
+    rules = policy.status(db)
+    problem = ("No written policy" if not rules["version"] else "The policy is written but not approved" if not rules["approved"]
+               else "No weekly review recorded in the last 7 days" if not rules["review_ok"] else "")
+    add("GV.PO-01", "A cybersecurity policy is set and followed", "Partial", not problem,
+        problem or f"Policy {rules['version']} approved, and the weekly review is up to date",
+        "Keep a regular record of weekly reviews" if not problem else "Approve the policy and record a review")
     add("ID.AM-02", "Software and services are inventoried", "Partial", listening,
         f"{len(listening)} listening ports found now", "Installed software is not listed yet")
     add("ID.RA-01", "Weaknesses are found and recorded", "Partial", listening or exposure,
@@ -61,7 +66,7 @@ def assess(incidents, listening, db=None):
     add("PR.AA-03", "Users are authenticated", "Partial", users,
         "Dashboard login with Argon2 and lockout" if users else "No account created", "Add a second factor")
     add("PR.PS-04", "Logs are produced for monitoring", "Supported", events,
-        f"{events} firewall events collected in 24 hours", "Decide how long to keep events")
+        f"{events} firewall events collected in 24 hours", "Keep the collector running" if events else "Start the collector")
     add("PR.IR-01", "Networks are protected from unauthorised access", "Partial", dropped,
         f"{dropped} incoming events dropped by the firewall in 24 hours", "Turn off flagged services you do not need")
     add("DE.CM-01", "Networks are monitored", "Supported", events,

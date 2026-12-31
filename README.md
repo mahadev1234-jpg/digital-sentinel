@@ -14,6 +14,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Blocks an IP temporarily, after confirmation, and verifies the Windows rule
 - Lists listening programs and flags risky ports (report only)
 - Creates Markdown incident reports with timeline, MITRE ATT&CK and NIST CSF mapping
+- Follows a written [security policy](SECURITY_POLICY.md): deletes events after 90 days and records weekly reviews
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
 - Checks a public IP's reputation with AbuseIPDB
 - Shows what Shodan InternetDB records about your public IP

@@ -16,6 +16,9 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Failed Windows logons (24 hours)</h2><p id="lmsg" role="status"></p><div><table id="l"></table></div>
 <h2>Incident reports (30 days)</h2><p id="imsg" role="status">Sign in to see incidents.</p><div><table id="i"></table></div>
 <section id="report" hidden><p><a id="dl">Download this report</a> <button id="rclose">Close</button></p><pre id="rtext" style="white-space:pre-wrap"></pre></section>
+<h2>Security policy</h2><p id="pmsg" role="status"></p><p><button id="pview">Read policy</button> <button id="pok" hidden>I have read it and approve it</button></p>
+<pre id="ptext" style="white-space:pre-wrap" hidden></pre>
+<p><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note"> <button id="rdone">Record weekly review</button></p><div><table id="r"></table></div>
 <h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><p><button id="cgo">Run assessment</button> <a id="cdl" hidden>Download assessment</a></p><div><table id="c"></table></div>
 <h2>Alerts (24 hours)</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
@@ -68,13 +71,20 @@ async function logonView(){if(!token)return;const r=await fetch("/api/logons",{h
  $("lmsg").textContent=(d.checked?`${d.total} failed logons. Last checked ${new Date(d.checked*1000).toLocaleString()}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":"");
  table($("l"),["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))}
 setInterval(logonView,15000);
+async function policyView(){if(!token)return;const r=await fetch("/api/policy",{headers:H()});if(!r.ok){$("pmsg").textContent="Policy unavailable.";return}const d=await r.json();const day=t=>new Date(t*1000).toLocaleDateString();
+ $("pmsg").textContent=d.version?`Version ${d.version}. ${d.approved?"Approved "+day(d.approved):"Not approved yet"}. ${d.due?(d.review_ok?"Next review due ":"Review overdue since ")+day(d.due):"No review recorded yet"}. Events and failed logons are deleted after ${d.retention_days} days${d.purged?", last checked "+new Date(d.purged.ran*1000).toLocaleString():" once the new collector runs"}.`:"SECURITY_POLICY.md is missing.";
+ $("ptext").textContent=d.text;$("pok").hidden=!!d.approved||$("ptext").hidden||!d.version;
+ table($("r"),["Reviewed","Incidents seen","Note"],d.reviews.map(x=>[new Date(x.ts*1000).toLocaleString(),x.incidents,x.note||"-"]))}
+$("pview").onclick=()=>{const t=$("ptext");t.hidden=!t.hidden;$("pview").textContent=t.hidden?"Read policy":"Close policy";policyView()};
+$("pok").onclick=async()=>{const r=await fetch("/api/policy/approve",{method:"POST",headers:H()});if(!r.ok){$("pmsg").textContent="Could not approve.";return}policyView()};
+$("rdone").onclick=async()=>{const r=await fetch("/api/reviews",{method:"POST",headers:H(),body:JSON.stringify({note:$("rnote").value})});if(!r.ok){$("pmsg").textContent="Could not record the review.";return}$("rnote").value="";policyView()};
 $("cgo").onclick=async()=>{if(!token){$("cmsg").textContent="Sign in first.";return}$("cmsg").textContent="Checking evidence...";
  const r=await fetch("/api/compliance",{headers:H()});if(!r.ok){$("cmsg").textContent="Assessment failed.";return}const d=await r.json();
  $("cmsg").textContent=Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.";
  table($("c"),["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
  URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView()};
+const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView();policyView()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
  $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
 $("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};

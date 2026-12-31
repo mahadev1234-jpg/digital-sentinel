@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, compliance, exposure, logons, report
+from . import auth as accounts, compliance, exposure, logons, policy, report
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -143,3 +143,21 @@ def incident_report(ip: str, kind: str = "Port scan"):
 def compliance_view():
     result = compliance.assess(recent_history()[2], audit())
     return {**result, "markdown": compliance.markdown(result)}
+
+class Review(BaseModel):
+    note: str = Field("", max_length=300)
+
+@app.get("/api/policy", dependencies=[Depends(auth)])
+def policy_view():
+    return policy.status()
+
+@app.post("/api/policy/approve", dependencies=[Depends(auth)])
+def policy_approve():
+    try:
+        policy.approve()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.post("/api/reviews", dependencies=[Depends(auth)])
+def review_done(body: Review):
+    policy.review(len(recent_history()[2]), body.note)

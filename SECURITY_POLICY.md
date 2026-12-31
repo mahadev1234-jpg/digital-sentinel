@@ -1,0 +1,28 @@
+# Digital Sentinel security policy
+
+Version: 1.0
+Owner: Mahadev Liby
+Next full review: December 2027, or sooner after a serious incident
+
+## Purpose and scope
+
+This policy sets out how one personal Windows laptop is monitored and how security alerts are handled. It covers the laptop, the Digital Sentinel tool and the data it stores. Other people's devices are out of scope.
+
+## Roles
+
+The owner does every job: monitoring, reviewing alerts, responding to them and keeping this policy up to date.
+
+## Rules
+
+1. **Monitoring.** Windows Firewall stays on, with logging of allowed and dropped traffic. The collector runs while the laptop is in use.
+2. **Weekly review.** The owner reviews all alerts at least once every 7 days and records the review in the dashboard.
+3. **Incidents.** High and Critical alerts are checked as soon as they are seen. Medium alerts are checked by the next weekly review. The owner writes a conclusion in the incident report.
+4. **Blocking.** An address is blocked only after the owner has checked the alert. Blocks are temporary and are never automatic. The laptop's own addresses, gateway and DNS servers are never blocked.
+5. **Data retention.** Firewall events and failed logons are deleted after 90 days. Block, review and approval records are kept as proof of decisions.
+6. **Privacy.** Unrecognised account names are not stored. IP addresses are removed or blurred before anything is shared.
+7. **Access.** The dashboard is used only on this laptop, with a password of at least 12 characters. Passwords and API keys are never committed to Git or shared.
+8. **Authorised testing.** Scans and logon tests are run only against devices the owner owns or has permission to test.
+
+## Exceptions
+
+Any exception is written in the weekly review note, with the reason.
