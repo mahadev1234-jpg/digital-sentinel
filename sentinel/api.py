@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, exposure, report
+from . import auth as accounts, compliance, exposure, report
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -119,3 +119,8 @@ def incident_report(ip: str):
     if not alert:
         raise HTTPException(404, "No incident for that address in the last 30 days")
     return report.build(alert, events, system_servers(), audit(), cached(ip), block_history(ip))
+
+@app.get("/api/compliance", dependencies=[Depends(auth)])
+def compliance_view():
+    result = compliance.assess(recent_history()[1], audit())
+    return {**result, "markdown": compliance.markdown(result)}

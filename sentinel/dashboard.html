@@ -2,7 +2,7 @@
 <style>
 :root{color-scheme:dark}body{margin:auto;max-width:60rem;padding:1.5rem;background:#101d2b;color:#e4edf5;font:15px/1.5 "Segoe UI",sans-serif}
 h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3f55}
-.Critical{color:#ff5c5c;font-weight:600}.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
+.Supported{color:#7ddc9a}.Partial{color:#f2c14e}.Gap{color:#ff8a7a}.Critical{color:#ff5c5c;font-weight:600}.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
 </style>
 <h1>Digital Sentinel</h1>
 <form id="login"><label>Username <input id="user" autocomplete="username" required></label> <label>Password <input id="pw" type="password" autocomplete="current-password" required></label> <button>Sign in</button></form>
@@ -15,12 +15,13 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div><table id="s"></table></div>
 <h2>Incident reports (30 days)</h2><p id="imsg" role="status">Sign in to see incidents.</p><div><table id="i"></table></div>
 <section id="report" hidden><p><a id="dl">Download this report</a> <button id="rclose">Close</button></p><pre id="rtext" style="white-space:pre-wrap"></pre></section>
+<h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><p><button id="cgo">Run assessment</button> <a id="cdl" hidden>Download assessment</a></p><div><table id="c"></table></div>
 <h2>Alerts (24 hours)</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
 const $=id=>document.getElementById(id);let token=false;
 function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();
- r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(["Critical","High","Medium"].includes(v))c.className=v;tr.append(c)})})}
+ r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(["Critical","High","Medium","Supported","Partial","Gap"].includes(v))c.className=v;tr.append(c)})})}
 async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Sentinel":"1"}});
  if(r.status==401)signed(false);if(!r.ok){$("sum").textContent=r.status==401?"Session ended. Sign in again.":"Server error "+r.status;return}
  const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
@@ -61,6 +62,11 @@ async function incidents(){if(!token)return;const r=await fetch("/api/incidents"
  table($("i"),["Source","Severity","Score","Time","Report"],d.map(x=>[x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));
  d.forEach((x,n)=>{const b=document.createElement("button");b.textContent="View report";b.onclick=()=>openReport(x.src_ip);$("i").rows[n+1].cells[4].replaceChildren(b)})}
 setInterval(incidents,60000);
+$("cgo").onclick=async()=>{if(!token){$("cmsg").textContent="Sign in first.";return}$("cmsg").textContent="Checking evidence...";
+ const r=await fetch("/api/compliance",{headers:H()});if(!r.ok){$("cmsg").textContent="Assessment failed.";return}const d=await r.json();
+ $("cmsg").textContent=Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.";
+ table($("c"),["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
+ URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
 const start=()=>{signed(true);load();net();blocks();surface();incidents()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
