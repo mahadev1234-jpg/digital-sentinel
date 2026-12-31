@@ -2,7 +2,7 @@
 <style>
 :root{color-scheme:dark}body{margin:auto;max-width:60rem;padding:1.5rem;background:#101d2b;color:#e4edf5;font:15px/1.5 "Segoe UI",sans-serif}
 h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3f55}
-.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
+.Critical{color:#ff5c5c;font-weight:600}.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
 </style>
 <h1>Digital Sentinel</h1>
 <form id="login"><label>Username <input id="user" autocomplete="username" required></label> <label>Password <input id="pw" type="password" autocomplete="current-password" required></label> <button>Sign in</button></form>
@@ -13,12 +13,14 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
 <h2>Public exposure</h2><p><button id="exp">Check my public IP</button></p><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p>
 <h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div><table id="s"></table></div>
-<h2>Alerts</h2><div><table id="a"></table></div>
+<h2>Incident reports (30 days)</h2><p id="imsg" role="status">Sign in to see incidents.</p><div><table id="i"></table></div>
+<section id="report" hidden><p><a id="dl">Download this report</a> <button id="rclose">Close</button></p><pre id="rtext" style="white-space:pre-wrap"></pre></section>
+<h2>Alerts (24 hours)</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
 <script>
 const $=id=>document.getElementById(id);let token=false;
 function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();
- r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(v==="High"||v==="Medium")c.className=v;tr.append(c)})})}
+ r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(["Critical","High","Medium"].includes(v))c.className=v;tr.append(c)})})}
 async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Sentinel":"1"}});
  if(r.status==401)signed(false);if(!r.ok){$("sum").textContent=r.status==401?"Session ended. Sign in again.":"Server error "+r.status;return}
  const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
@@ -49,8 +51,18 @@ $("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Sign in first.";ret
 async function surface(){if(!token)return;const r=await fetch("/api/surface",{headers:H()});if(!r.ok){$("smsg").textContent="Listening programs unavailable.";return}
  table($("s"),["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
 setInterval(surface,60000);
+async function openReport(ip){$("imsg").textContent="Creating report...";const r=await fetch("/api/report?ip="+encodeURIComponent(ip),{headers:H()});
+ if(!r.ok){$("imsg").textContent="Could not create the report.";return}const text=await r.text();
+ URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}));$("dl").download="incident-"+ip.replaceAll(":","-")+".md";
+ $("rtext").textContent=text;$("report").hidden=false;$("imsg").textContent="Report ready for "+ip+"."}
+$("rclose").onclick=()=>{$("report").hidden=true};
+async function incidents(){if(!token)return;const r=await fetch("/api/incidents",{headers:H()});if(!r.ok){$("imsg").textContent="Incidents unavailable.";return}const d=await r.json();
+ if($("report").hidden)$("imsg").textContent=d.length?"":"No incidents in the last 30 days.";
+ table($("i"),["Source","Severity","Score","Time","Report"],d.map(x=>[x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));
+ d.forEach((x,n)=>{const b=document.createElement("button");b.textContent="View report";b.onclick=()=>openReport(x.src_ip);$("i").rows[n+1].cells[4].replaceChildren(b)})}
+setInterval(incidents,60000);
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks();surface()};
+const start=()=>{signed(true);load();net();blocks();surface();incidents()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
  $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
 $("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};

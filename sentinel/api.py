@@ -1,20 +1,18 @@
-import ipaddress, os, socket
+import ipaddress, socket
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import psutil
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from . import auth as accounts, exposure, report
+from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
-from .netinfo import snapshot
-from . import auth as accounts
+from .intel import cached, enrich, lookup
+from .netinfo import snapshot, system_servers
 from .surface import audit
-from pydantic import BaseModel, Field
-from . import exposure
-from .intel import enrich, lookup
-from pydantic import BaseModel, Field
-from .blocking import listing, request_block, request_unblock
 
 app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -101,3 +99,23 @@ def public_exposure():
 @app.get("/api/surface", dependencies=[Depends(auth)])
 def surface():
     return audit()
+
+def recent_history():
+    """External events and alerts from the last 30 days."""
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    with connect() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=?", (since,))]
+    events = list(external(rows))
+    return events, enrich(alerts(events))
+
+@app.get("/api/incidents", dependencies=[Depends(auth)])
+def incidents():
+    return recent_history()[1]
+
+@app.get("/api/report", dependencies=[Depends(auth)], response_class=PlainTextResponse)
+def incident_report(ip: str):
+    events, found = recent_history()
+    alert = next((a for a in found if a["src_ip"] == ip), None)
+    if not alert:
+        raise HTTPException(404, "No incident for that address in the last 30 days")
+    return report.build(alert, events, system_servers(), audit(), cached(ip), block_history(ip))

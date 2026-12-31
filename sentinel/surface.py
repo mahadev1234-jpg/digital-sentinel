@@ -33,9 +33,12 @@ def audit(connections=None, name=program):
             continue  # ordinary outgoing UDP sockets
         reach = "this laptop only" if ip.is_loopback else "all networks" if ip.is_unspecified else "one network"
         attention, what, advice = KNOWN.get(port, ("-", "-", "-"))
+        program_name = name(c.pid)
+        if port == 443 and program_name.lower() == "vmware-hostd.exe":
+            attention, what, advice = "Medium", "VMware VM sharing", "Turn off VM sharing if you do not use it"
         if ip.is_loopback:
             attention, advice = "-", "-"
-        key = ("TCP" if tcp else "UDP", port, name(c.pid), reach)
+        key = ("TCP" if tcp else "UDP", port, program_name, reach)
         found[key] = dict(zip(("protocol", "port", "program", "reach"), key),
                           attention=attention, what=what, advice=advice)
     order = {"High": 0, "Medium": 1, "-": 2}

@@ -63,6 +63,11 @@ def listing(db=None):
         setup(c)
         return [dict(r) for r in c.execute("SELECT * FROM blocks ORDER BY until DESC")]
 
+def history(ip, db=None):
+    with connect(db) as c:
+        setup(c)
+        return [dict(r) for r in c.execute("SELECT ts, result FROM block_log WHERE ip=? ORDER BY ts", (ip,))]
+
 def powershell(script, ip):
     env = {**os.environ, "DS_IP": ip, "DS_NAME": "DigitalSentinel-" + hashlib.sha256(ip.encode()).hexdigest()[:16]}
     run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],

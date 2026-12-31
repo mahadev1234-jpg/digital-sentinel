@@ -39,7 +39,7 @@ def alerts(events):
             while (t - items[start][0]).total_seconds() > 60:
                 start += 1
             s, why, n = score([e for _, e in items[start:end + 1]])
-            if s > best[0]:
+            if (s, n) > (best[0], best[2]):  # on a tie, keep the window with more ports
                 best = (s, why, n, t.isoformat())
         s, why, n, ts = best
         if s >= 35:

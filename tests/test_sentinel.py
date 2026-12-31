@@ -35,3 +35,10 @@ def test_scan_where_only_listening_ports_are_logged(tmp_path):
     core.collect(log, db)
     [alert] = alerts(rows(db))
     assert alert["score"] == 35 and alert["severity"] == "Medium"
+
+def test_alert_counts_every_port_in_the_scan(tmp_path):
+    log, db = tmp_path / "p.log", str(tmp_path / "p.db")
+    log.write_bytes((H + "".join(line(p) for p in (135, 139, 443, 445, 902, 912))).encode())
+    core.collect(log, db)
+    [alert] = alerts(rows(db))
+    assert alert["score"] == 35 and alert["why"][0] == "+25 6 ports in 60 s"
