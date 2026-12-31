@@ -8,6 +8,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 
 - Collects firewall events, keeping identical packets and avoiding duplicates after restarts
 - Detects port scans and shows why each alert was raised
+- Detects repeated failed Windows logons (event 4625) and compares them with port scans
 - Shows interfaces, public IP, gateway and DNS, and records address changes
 - Signs you in with an Argon2 password hash, expiring sessions and a lockout after 5 wrong passwords
 - Blocks an IP temporarily, after confirmation, and verifies the Windows rule
@@ -85,6 +86,19 @@ Scored per source over 60 seconds. An alert needs 35 points.
 
 Medium is 35 to 59, High 60 to 79 and Critical 80 or more. Confidence is shown separately.
 
+Failed logons are scored per source over 10 minutes:
+
+| Evidence | Points |
+|---|---|
+| 5 to 9 failures | 35 |
+| 10 to 19 failures | 45 |
+| 20 or more failures | 60 |
+| 3 or more known accounts | 15 |
+| From another device | 10 |
+| Same address also triggered a scan alert within 24 hours | 20 |
+
+Unrecognised account names are not stored, because people sometimes type a password there.
+
 ## A real test finding
 
 An Nmap scan of 1,000 ports from a phone produced log entries for only six, most likely those with a program listening. The original 10-port rule raised no alert, so a 4-port rule was added.
@@ -111,4 +125,4 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 
 ## Roadmap
 
-Failed-login and web detection, React dashboard, cloud deployment and an Android app.
+Web attack detection, React dashboard, cloud deployment and an Android app.

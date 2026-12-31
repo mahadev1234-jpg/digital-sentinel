@@ -43,7 +43,7 @@ def alerts(events):
                 best = (s, why, n, t.isoformat())
         s, why, n, ts = best
         if s >= 35:
-            out.append({"src_ip": src, "score": s, "why": why, "time": ts,
+            out.append({"kind": "Port scan", "src_ip": src, "score": s, "why": why, "time": ts,
                         "severity": "High" if s >= 60 else "Medium",
                         "confidence": "Medium" if n >= 15 else "Low"})
     return sorted(out, key=lambda a: -a["score"])

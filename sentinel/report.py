@@ -72,3 +72,46 @@ def build(alert, events, servers, listening=(), reputation=None, responses=()):
             "- A source address can be shared or faked and does not identify a person.", "",
             "## Analyst notes", "", "_Write your conclusion here._", ""]
     return "\n".join(out)
+
+
+def build_logons(alert, failures, servers, reputation=None, responses=()):
+    src, centre = alert["src_ip"], datetime.fromisoformat(alert["time"])
+    seen = sorted((f for f in failures if f["src_ip"] == src
+                   and abs(datetime.fromisoformat(f["ts"]) - centre) <= timedelta(minutes=30)), key=lambda f: f["ts"])
+    is_local = src == "this laptop"
+    actions = ["Ask whether you or someone you know mistyped a password at these times.",
+               "If nobody did, change the password of the targeted account and turn on Windows Hello."]
+    if is_local:
+        actions.append("No address can be blocked, because the attempts were made on this laptop.")
+    elif src in servers["gateways"] or src in servers["dns"]:
+        actions.append("Do NOT block: this address is currently your gateway or DNS server.")
+    else:
+        actions.append("If the attempts continue, block the address and turn off file sharing and Remote Desktop.")
+    rep = (f"AbuseIPDB score {reputation['score']}/100, checked {local(reputation['checked'])}" if reputation
+           else "No stored result.")
+    out = [f"# Incident report: repeated failed logons from {src}", "",
+           f"Created {datetime.now().astimezone():%Y-%m-%d %H:%M} (laptop time)", "",
+           "## Summary", "",
+           f"- Severity: {alert['severity']} (score {alert['score']} of 100)",
+           f"- Confidence: {alert['confidence']}",
+           f"- First attempt: {local(seen[0]['ts'])}",
+           f"- Last attempt: {local(seen[-1]['ts'])}",
+           f"- Failed logons: {len(seen)}", "",
+           "## Why it was flagged", ""]
+    out += [f"- {why}" for why in alert["why"]]
+    out += ["", "## Source reputation", "", rep, "", "## Response taken", ""]
+    out += [f"- {local(r['ts'])}: {r['result']}" for r in responses] or ["No block has been requested for this source."]
+    out += ["", "## Recommended actions", ""]
+    out += [f"{n}. {action}" for n, action in enumerate(actions, 1)]
+    out += ["", "## Framework mapping", "",
+            "- MITRE ATT&CK: T1110 Brute Force (Credential Access). Inferred, because mistyped passwords look the same.",
+            "- NIST CSF 2.0: DE.CM-03 (user activity is monitored) and DE.AE-02 (adverse events are analysed).", "",
+            "## Timeline", "", "| Time | Account | How | Reason |", "|---|---|---|---|"]
+    out += [f"| {local(f['ts'])} | {f['account']} | {f['kind']} | {f['reason']} |" for f in seen[:100]]
+    if len(seen) > 100:
+        out += ["", f"{len(seen) - 100} more attempts are not shown."]
+    out += ["", "## Limitations", "",
+            "- Evidence comes from Windows Security event 4625. Some failures, such as a wrong PIN, may not appear.",
+            "- Unrecognised account names are not stored, because people sometimes type a password there.", "",
+            "## Analyst notes", "", "_Write your conclusion here._", ""]
+    return "\n".join(out)

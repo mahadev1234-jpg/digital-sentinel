@@ -6,6 +6,7 @@ Status meanings
   No evidence  the feature exists, but there is no (recent) proof that it was used
   Gap          not done by this tool
 """
+import time
 from datetime import datetime, timedelta, timezone
 from .core import connect
 
@@ -22,10 +23,6 @@ GAPS = [
      "Turn on Windows device encryption or BitLocker, if available"),
     ("PR.DS-11", "Backups are made and tested", "The database is not backed up",
      "Add a backup command and test a restore"),
-    ("DE.CM-03", "User activity is monitored", "Failed Windows logons are not collected",
-     "Collect Windows security event 4625"),
-    ("DE.AE-03", "Information from several sources is correlated", "Detection uses the firewall log only",
-     "Combine firewall events with failed logons"),
     ("RC.RP-01", "Recovery plans are carried out after an incident", "No recovery plan",
      "Write recovery steps for losing the laptop or the database"),
 ]
@@ -44,6 +41,8 @@ def assess(incidents, listening, db=None):
         users = count(c, "users")
         lookups = count(c, "intel")
         exposure = count(c, "exposure")
+        failures = count(c, "logons", "ts>=?", (day,))
+        watching = count(c, "logon_state", "checked>=?", (time.time() - 86400,))
         blocked = count(c, "block_log", "result='active'")
     flagged = sum(r["attention"] != "-" for r in listening)
     rows = []
@@ -53,7 +52,7 @@ def assess(incidents, listening, db=None):
                      "evidence": evidence, "next": step})
 
     add("ID.AM-02", "Software and services are inventoried", "Partial", listening,
-        f"{len(listening)} listening programs found now", "Installed software is not listed yet")
+        f"{len(listening)} listening ports found now", "Installed software is not listed yet")
     add("ID.RA-01", "Weaknesses are found and recorded", "Partial", listening or exposure,
         f"{flagged} listening ports flagged, {exposure} public exposure results stored",
         "Record a decision for each flagged port")
@@ -68,7 +67,13 @@ def assess(incidents, listening, db=None):
     add("DE.CM-01", "Networks are monitored", "Supported", events,
         f"{events} firewall events collected in 24 hours", "Keep the collector running")
     add("DE.AE-02", "Suspicious events are analysed", "Partial", incidents,
-        f"{len(incidents)} sources scored as possible scans in 30 days", "Detect more than port scans")
+        f"{len(incidents)} alerts scored in 30 days", "Add more kinds of detection")
+    add("DE.AE-03", "Information from several sources is correlated", "Partial", events and watching,
+        "Firewall events and failed logons are compared by address" if events and watching
+        else "Needs recent firewall events and logon checks", "Add more sources, such as Sysmon")
+    add("DE.CM-03", "User activity is monitored", "Partial", watching,
+        f"{failures} failed Windows logons in 24 hours" if watching else "The logon log was not read in 24 hours",
+        "Also watch successful logons at unusual times")
     add("RS.AN-03", "Incidents are investigated", "Partial", incidents,
         f"{len(incidents)} incident reports available", "Complete the analyst notes in each report")
     add("RS.MI-01", "Incidents are contained", "Partial", blocked,

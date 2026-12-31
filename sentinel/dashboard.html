@@ -13,6 +13,7 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
 <h2>Public exposure</h2><p><button id="exp">Check my public IP</button></p><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p>
 <h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div><table id="s"></table></div>
+<h2>Failed Windows logons (24 hours)</h2><p id="lmsg" role="status"></p><div><table id="l"></table></div>
 <h2>Incident reports (30 days)</h2><p id="imsg" role="status">Sign in to see incidents.</p><div><table id="i"></table></div>
 <section id="report" hidden><p><a id="dl">Download this report</a> <button id="rclose">Close</button></p><pre id="rtext" style="white-space:pre-wrap"></pre></section>
 <h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><p><button id="cgo">Run assessment</button> <a id="cdl" hidden>Download assessment</a></p><div><table id="c"></table></div>
@@ -25,7 +26,7 @@ function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>
 async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Sentinel":"1"}});
  if(r.status==401)signed(false);if(!r.ok){$("sum").textContent=r.status==401?"Session ended. Sign in again.":"Server error "+r.status;return}
  const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
- table($("a"),["Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
+ table($("a"),["Type","Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
  table($("e"),["Time","Source","Port","Protocol","Action"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]))}
  catch{$("sum").textContent="Cannot reach the API."}}
 async function net(){if(!token)return;try{const r=await fetch("/api/network",{headers:{"X-Sentinel":"1"}});if(!r.ok)return;const d=await r.json();
@@ -52,23 +53,28 @@ $("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Sign in first.";ret
 async function surface(){if(!token)return;const r=await fetch("/api/surface",{headers:H()});if(!r.ok){$("smsg").textContent="Listening programs unavailable.";return}
  table($("s"),["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
 setInterval(surface,60000);
-async function openReport(ip){$("imsg").textContent="Creating report...";const r=await fetch("/api/report?ip="+encodeURIComponent(ip),{headers:H()});
+async function openReport(ip,kind){$("imsg").textContent="Creating report...";const r=await fetch("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind),{headers:H()});
  if(!r.ok){$("imsg").textContent="Could not create the report.";return}const text=await r.text();
- URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}));$("dl").download="incident-"+ip.replaceAll(":","-")+".md";
+ URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}));$("dl").download="incident-"+(kind=="Port scan"?"scan-":"logons-")+ip.replace(/[^0-9a-z.]/gi,"-")+".md";
  $("rtext").textContent=text;$("report").hidden=false;$("imsg").textContent="Report ready for "+ip+"."}
 $("rclose").onclick=()=>{$("report").hidden=true};
 async function incidents(){if(!token)return;const r=await fetch("/api/incidents",{headers:H()});if(!r.ok){$("imsg").textContent="Incidents unavailable.";return}const d=await r.json();
  if($("report").hidden)$("imsg").textContent=d.length?"":"No incidents in the last 30 days.";
- table($("i"),["Source","Severity","Score","Time","Report"],d.map(x=>[x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));
- d.forEach((x,n)=>{const b=document.createElement("button");b.textContent="View report";b.onclick=()=>openReport(x.src_ip);$("i").rows[n+1].cells[4].replaceChildren(b)})}
+ table($("i"),["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));
+ d.forEach((x,n)=>{const b=document.createElement("button");b.textContent="View report";b.onclick=()=>openReport(x.src_ip,x.kind);$("i").rows[n+1].cells[5].replaceChildren(b)})}
 setInterval(incidents,60000);
+async function logonView(){if(!token)return;const r=await fetch("/api/logons",{headers:H()});if(!r.ok){$("lmsg").textContent="Failed logons unavailable.";return}const d=await r.json();
+ const old=Date.now()/1000-d.checked>120;
+ $("lmsg").textContent=(d.checked?`${d.total} failed logons. Last checked ${new Date(d.checked*1000).toLocaleString()}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":"");
+ table($("l"),["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))}
+setInterval(logonView,15000);
 $("cgo").onclick=async()=>{if(!token){$("cmsg").textContent="Sign in first.";return}$("cmsg").textContent="Checking evidence...";
  const r=await fetch("/api/compliance",{headers:H()});if(!r.ok){$("cmsg").textContent="Assessment failed.";return}const d=await r.json();
  $("cmsg").textContent=Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.";
  table($("c"),["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
  URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks();surface();incidents()};
+const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
  $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
 $("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};

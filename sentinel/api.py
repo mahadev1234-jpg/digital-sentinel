@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, compliance, exposure, report
+from . import auth as accounts, compliance, exposure, logons, report
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -38,15 +38,26 @@ def sign_out(response: Response, sentinel_session: str = Cookie("")):
     accounts.logout(sentinel_session)
     response.delete_cookie("sentinel_session")
 
+def own_addresses():
+    return {ipaddress.ip_address(a.address.split("%")[0])
+            for addrs in psutil.net_if_addrs().values() for a in addrs
+            if a.family in (socket.AF_INET, socket.AF_INET6)}
+
 def external(rows):
     """Inbound events that did not come from this laptop itself."""
-    own = {ipaddress.ip_address(a.address.split("%")[0])
-           for addrs in psutil.net_if_addrs().values() for a in addrs
-           if a.family in (socket.AF_INET, socket.AF_INET6)}
+    own = own_addresses()
     for r in rows:
         src = ipaddress.ip_address(r["src_ip"])
         if r["path"] == "RECEIVE" and not (src.is_loopback or src in own):
             yield r
+
+def failed_logons(since):
+    return logons.recent(since, {str(a) for a in own_addresses()})
+
+def find_alerts(inbound, failures):
+    """Scan alerts plus failed logon alerts, which are compared with the scans."""
+    scans = alerts(inbound)
+    return sorted(enrich(scans + logons.alerts(failures, scans)), key=lambda a: -a["score"])
 
 @app.get("/")
 def page():
@@ -60,7 +71,7 @@ def overview():
     inbound = list(external(rows))
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
-            "alerts": enrich(alerts(inbound)), "recent": inbound[:100]}
+            "alerts": find_alerts(inbound, failed_logons(since)), "recent": inbound[:100]}
 
 @app.get("/api/network", dependencies=[Depends(auth)])
 def network():
@@ -101,26 +112,34 @@ def surface():
     return audit()
 
 def recent_history():
-    """External events and alerts from the last 30 days."""
+    """External events, failed logons and alerts from the last 30 days."""
     since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
     with connect() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=?", (since,))]
-    events = list(external(rows))
-    return events, enrich(alerts(events))
+    events, failures = list(external(rows)), failed_logons(since)
+    return events, failures, find_alerts(events, failures)
+
+@app.get("/api/logons", dependencies=[Depends(auth)])
+def logon_view():
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    rows = failed_logons(since)
+    return {**logons.state(), "total": len(rows), "recent": rows[:50]}
 
 @app.get("/api/incidents", dependencies=[Depends(auth)])
 def incidents():
-    return recent_history()[1]
+    return recent_history()[2]
 
 @app.get("/api/report", dependencies=[Depends(auth)], response_class=PlainTextResponse)
-def incident_report(ip: str):
-    events, found = recent_history()
-    alert = next((a for a in found if a["src_ip"] == ip), None)
+def incident_report(ip: str, kind: str = "Port scan"):
+    events, failures, found = recent_history()
+    alert = next((a for a in found if a["src_ip"] == ip and a["kind"] == kind), None)
     if not alert:
-        raise HTTPException(404, "No incident for that address in the last 30 days")
+        raise HTTPException(404, "No such incident in the last 30 days")
+    if kind == "Failed logons":
+        return report.build_logons(alert, failures, system_servers(), cached(ip), block_history(ip))
     return report.build(alert, events, system_servers(), audit(), cached(ip), block_history(ip))
 
 @app.get("/api/compliance", dependencies=[Depends(auth)])
 def compliance_view():
-    result = compliance.assess(recent_history()[1], audit())
+    result = compliance.assess(recent_history()[2], audit())
     return {**result, "markdown": compliance.markdown(result)}
