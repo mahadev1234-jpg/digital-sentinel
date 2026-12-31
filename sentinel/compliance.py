@@ -20,10 +20,6 @@ GAPS = [
      "Add detection of new devices on your own network"),
     ("PR.DS-01", "Stored data is protected", "The database is not encrypted by this tool",
      "Turn on Windows device encryption or BitLocker, if available"),
-    ("PR.DS-11", "Backups are made and tested", "The database is not backed up",
-     "Add a backup command and test a restore"),
-    ("RC.RP-01", "Recovery plans are carried out after an incident", "No recovery plan",
-     "Write recovery steps for losing the laptop or the database"),
 ]
 
 def count(c, table, where="1=1", args=()):
@@ -42,6 +38,8 @@ def assess(incidents, listening, db=None):
         exposure = count(c, "exposure")
         failures = count(c, "logons", "ts>=?", (day,))
         watching = count(c, "logon_state", "checked>=?", (time.time() - 86400,))
+        backed_up = count(c, "backup_log", "action='backup' AND ok=1 AND ts>=?", (time.time() - 7 * 86400,))
+        tested = count(c, "backup_log", "action='restore test' AND ok=1 AND ts>=?", (time.time() - 30 * 86400,))
         blocked = count(c, "block_log", "result='active'")
     flagged = sum(r["attention"] != "-" for r in listening)
     rows = []
@@ -56,6 +54,14 @@ def assess(incidents, listening, db=None):
     add("GV.PO-01", "A cybersecurity policy is set and followed", "Partial", not problem,
         problem or f"Policy {rules['version']} approved, and the weekly review is up to date",
         "Keep a regular record of weekly reviews" if not problem else "Approve the policy and record a review")
+    add("PR.DS-11", "Backups are made and tested", "Partial", backed_up and tested,
+        "Backup in the last 7 days and a restore test in the last 30" if backed_up and tested
+        else "Needs a backup in the last 7 days and a restore test in the last 30",
+        "Keep a second copy on a USB drive")
+    plan = (policy.FILE.parent / "RECOVERY_PLAN.md").exists()
+    add("RC.RP-01", "Recovery plans are carried out after an incident", "Partial", plan and tested,
+        "Recovery plan written and a restore test passed" if plan and tested
+        else "Needs a recovery plan and a restore test in the last 30 days", "Practise a full recovery once")
     add("ID.AM-02", "Software and services are inventoried", "Partial", listening,
         f"{len(listening)} listening ports found now", "Installed software is not listed yet")
     add("ID.RA-01", "Weaknesses are found and recorded", "Partial", listening or exposure,

@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, compliance, exposure, logons, policy, report
+from . import auth as accounts, backup, compliance, exposure, logons, policy, report
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -161,3 +161,21 @@ def policy_approve():
 @app.post("/api/reviews", dependencies=[Depends(auth)])
 def review_done(body: Review):
     policy.review(len(recent_history()[2]), body.note)
+
+@app.get("/api/backup", dependencies=[Depends(auth)])
+def backup_view():
+    return backup.status()
+
+@app.post("/api/backup", dependencies=[Depends(auth)])
+def backup_now():
+    try:
+        backup.create()
+    except ValueError as e:
+        raise HTTPException(500, str(e))
+
+@app.post("/api/backup/test", dependencies=[Depends(auth)])
+def backup_test():
+    try:
+        backup.test()
+    except ValueError as e:
+        raise HTTPException(400, str(e))

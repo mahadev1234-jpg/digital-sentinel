@@ -19,6 +19,7 @@ h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:le
 <h2>Security policy</h2><p id="pmsg" role="status"></p><p><button id="pview">Read policy</button> <button id="pok" hidden>I have read it and approve it</button></p>
 <pre id="ptext" style="white-space:pre-wrap" hidden></pre>
 <p><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note"> <button id="rdone">Record weekly review</button></p><div><table id="r"></table></div>
+<h2>Backup and recovery</h2><p id="bmsg" role="status"></p><p><button id="bnow">Back up now</button> <button id="btest">Test restore</button></p><div><table id="bl"></table></div>
 <h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><p><button id="cgo">Run assessment</button> <a id="cdl" hidden>Download assessment</a></p><div><table id="c"></table></div>
 <h2>Alerts (24 hours)</h2><div><table id="a"></table></div>
 <h2>Recent inbound events</h2><div><table id="e"></table></div>
@@ -78,13 +79,19 @@ async function policyView(){if(!token)return;const r=await fetch("/api/policy",{
 $("pview").onclick=()=>{const t=$("ptext");t.hidden=!t.hidden;$("pview").textContent=t.hidden?"Read policy":"Close policy";policyView()};
 $("pok").onclick=async()=>{const r=await fetch("/api/policy/approve",{method:"POST",headers:H()});if(!r.ok){$("pmsg").textContent="Could not approve.";return}policyView()};
 $("rdone").onclick=async()=>{const r=await fetch("/api/reviews",{method:"POST",headers:H(),body:JSON.stringify({note:$("rnote").value})});if(!r.ok){$("pmsg").textContent="Could not record the review.";return}$("rnote").value="";policyView()};
+async function backupView(note=""){if(!token)return;const r=await fetch("/api/backup",{headers:H()});if(!r.ok){$("bmsg").textContent="Backup status unavailable.";return}const d=await r.json();const at=t=>t?new Date(t*1000).toLocaleString():"never";
+ $("bmsg").textContent=`${note}${d.count} backups in ${d.folder}. Last backup: ${at(d.backup)}. Last restore test: ${at(d.test)}. Copy the newest one to a USB drive each week.`;
+ table($("bl"),["Time","Action","File","Result","Detail"],d.log.map(x=>[at(x.ts),x.action,x.name,x.ok?"OK":"Failed",x.detail]))}
+async function backupDo(path,done){if(!token){$("bmsg").textContent="Sign in first.";return}$("bnow").disabled=$("btest").disabled=true;$("bmsg").textContent="Working...";
+ try{const r=await fetch(path,{method:"POST",headers:H()});await backupView(r.ok?done+" ":(await r.json()).detail+" ")}catch{$("bmsg").textContent="Cannot reach the API."}finally{$("bnow").disabled=$("btest").disabled=false}}
+$("bnow").onclick=()=>backupDo("/api/backup","Backup saved.");$("btest").onclick=()=>backupDo("/api/backup/test","Restore test passed.");
 $("cgo").onclick=async()=>{if(!token){$("cmsg").textContent="Sign in first.";return}$("cmsg").textContent="Checking evidence...";
  const r=await fetch("/api/compliance",{headers:H()});if(!r.ok){$("cmsg").textContent="Assessment failed.";return}const d=await r.json();
  $("cmsg").textContent=Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.";
  table($("c"),["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
  URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
 function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView();policyView()};
+const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView();policyView();backupView()};
 $("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
  $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
 $("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};

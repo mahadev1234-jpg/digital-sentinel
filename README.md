@@ -15,6 +15,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Lists listening programs and flags risky ports (report only)
 - Creates Markdown incident reports with timeline, MITRE ATT&CK and NIST CSF mapping
 - Follows a written [security policy](SECURITY_POLICY.md): deletes events after 90 days and records weekly reviews
+- Backs up its database, tests the restore and has a written [recovery plan](RECOVERY_PLAN.md)
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
 - Checks a public IP's reputation with AbuseIPDB
 - Shows what Shodan InternetDB records about your public IP
@@ -126,4 +127,4 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 
 ## Roadmap
 
-Web attack detection, React dashboard, cloud deployment and an Android app.
+Web attack detection, full IP profiles, domain exposure checks and a photo watch.
