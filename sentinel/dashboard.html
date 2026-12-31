@@ -1,99 +1,230 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Digital Sentinel</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Digital Sentinel</title>
 <style>
-:root{color-scheme:dark}body{margin:auto;max-width:60rem;padding:1.5rem;background:#101d2b;color:#e4edf5;font:15px/1.5 "Segoe UI",sans-serif}
-h1{font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3f55}
-.Supported{color:#7ddc9a}.Partial{color:#f2c14e}.Gap{color:#ff8a7a}.Critical{color:#ff5c5c;font-weight:600}.High{color:#ff8a7a}.Medium{color:#f2c14e}div{overflow-x:auto}input,button{font:inherit;padding:.4rem}
+/* Colours follow a radar tube: a blue flash with an amber afterglow. Coral is kept for alerts only. */
+:root{color-scheme:dark;--night:#071824;--panel:#0d2434;--raise:#143349;--line:#22465e;--ink:#e3f0f6;--soft:#9dbccc;
+ --amber:#c98a1b;--glow:#ffc861;--blue:#3d9bd1;--alert:#ff6f5b;--good:#6fcfa4;
+ --din:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--night);color:var(--ink);font:15px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--din);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h2{font-size:1.75rem}h3{font-size:1.15rem;margin-bottom:.6rem}
+p{margin:.35rem 0 .8rem;max-width:75ch}a{color:var(--glow)}
+button,input,select{font:inherit;color:var(--ink);border-radius:3px;border:1px solid var(--line);background:var(--night);padding:.45rem .75rem}
+button{background:var(--raise);cursor:pointer}button:hover{border-color:var(--soft)}button:disabled{opacity:.5;cursor:wait}
+button.main{background:var(--glow);border-color:var(--glow);color:#1d1503;font-weight:600}
+:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+input::placeholder{color:#7f9fb0}
+
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;padding:.55rem 1.25rem;background:var(--night);border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem}
+nav{display:flex;flex-wrap:wrap;gap:.15rem;flex:1}
+nav a{padding:.4rem .7rem;color:var(--soft);text-decoration:none;border-bottom:2px solid transparent}
+nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-color:var(--glow)}
+.tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+#clock{font:600 1.15rem var(--din);font-variant-numeric:tabular-nums}
+
+#gate{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:1rem}
+#gate canvas{position:absolute;inset:0;margin:auto;width:min(150vmin,1200px);height:min(150vmin,1200px);opacity:.55}
+#login{position:relative;width:min(23rem,100%);background:var(--panel);border:1px solid var(--line);padding:2rem;display:grid;gap:1rem}
+#login h1{font-size:2.3rem}#login label{display:grid;gap:.3rem;color:var(--soft)}#login p{margin:0}
+
+main{padding:1.25rem}
+#watch{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr) 25rem;grid-template-areas:"scope side" "time ports"}
+#scopebox{grid-area:scope;position:relative;min-height:26rem;height:calc(100vh - 21rem)}
+#scope{width:100%;height:100%;display:block;cursor:crosshair}
+#tip,#btip{position:absolute;pointer-events:none;background:var(--night);border:1px solid var(--soft);padding:.35rem .6rem;font-size:.85rem;white-space:nowrap;z-index:3}
+#key{position:absolute;left:0;bottom:0;color:var(--soft);font-size:.85rem;max-width:15rem}
+#key span{display:block}
+.dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.45rem;vertical-align:-.03rem;background:var(--soft)}
+.dot.allow{background:var(--amber)}.dot.drop{background:var(--blue)}.dot.ring{background:none;border:2px solid var(--alert)}
+#side{grid-area:side;display:flex;flex-direction:column;gap:1rem;min-height:0;height:calc(100vh - 21rem);min-height:26rem}
+#state{border-left:5px solid var(--good);padding:.1rem 0 .1rem 1rem}
+#state.warn{border-color:var(--glow)}#state.bad{border-color:var(--alert)}#state.off{border-color:var(--soft)}
+#state strong{display:block;font:600 2.6rem/1.05 var(--din)}#state p{margin:.35rem 0 0;color:var(--soft)}
+#detail{background:var(--panel);border:1px solid var(--line);padding:.9rem 1rem}
+#detail h3{overflow-wrap:anywhere;margin:0 0 .3rem}#detail p{margin:.15rem 0;color:var(--soft);font-size:.92rem}#detail div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
+#list{overflow:auto;flex:1;border-top:1px solid var(--line)}
+#list button{display:grid;grid-template-columns:auto 1fr auto;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.5rem .3rem;align-items:center}
+#list button:hover,#list button[aria-pressed=true]{background:var(--raise)}
+#list b{font-weight:500;overflow-wrap:anywhere}#list small{color:var(--soft);font-size:.85rem;padding-left:.6rem;font-variant-numeric:tabular-nums}
+#time{grid-area:time;position:relative}#ports{grid-area:ports}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}.head p{margin:0;color:var(--soft);font-size:.85rem}.head p span+span{margin-left:1rem}
+#hours{width:100%;height:9rem;display:block}#hours text{fill:var(--soft);font:12px var(--body)}
+#pbars{display:grid;grid-template-columns:auto 1fr auto;gap:.42rem .75rem;align-items:center;font-size:.92rem}
+#pbars i{display:block;height:.7rem;background:var(--soft);border-radius:0 4px 4px 0;min-width:3px}#pbars span:nth-child(3n){font-variant-numeric:tabular-nums;color:var(--soft)}
+
+.view{max-width:78rem;margin:auto;display:grid;gap:2.25rem}
+.view section{min-width:0}.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0}
+.tw{overflow:auto;max-height:34rem;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--night);color:var(--soft);font-weight:500}
+td,th{text-align:left;padding:.5rem .75rem .5rem 0;border-bottom:1px solid var(--line);vertical-align:top}
+[data-s]::before{content:"";display:inline-block;width:.6rem;height:.6rem;margin-right:.45rem;background:var(--soft)}
+[data-s=good]::before{background:var(--good);border-radius:50%}[data-s=mid]::before{background:var(--glow);transform:rotate(45deg) scale(.9)}[data-s=bad]::before{background:var(--alert)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 Consolas,ui-monospace,monospace;background:var(--panel);border:1px solid var(--line);padding:1.25rem;max-height:40rem;overflow:auto}
+.hide input.addr{filter:blur(5px)}
+@media(max-width:62rem){#watch{display:flex;flex-direction:column}#side{display:contents}#state{order:1}#scopebox{order:2;height:auto;min-height:0;display:flex;flex-direction:column}#scope{aspect-ratio:1;height:auto;max-height:80vh}#key{position:static;max-width:none;margin-top:.5rem}#detail{order:3}#list{order:4;flex:none;max-height:16rem}#time{order:5}#ports{order:6}}
 </style>
-<h1>Digital Sentinel</h1>
-<form id="login"><label>Username <input id="user" autocomplete="username" required></label> <label>Password <input id="pw" type="password" autocomplete="current-password" required></label> <button>Sign in</button></form>
-<p><button id="out" hidden>Sign out</button></p>
-<p id="sum" role="status">Sign in to see the last 24 hours.</p>
-<h2>Your network</h2><p id="srv"></p><div><table id="n"></table></div>
-<h2>Blocked addresses</h2><p><input id="ip" placeholder="IP address" aria-label="IP address"> <select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select> <button id="blk">Block</button></p><p id="msg" role="status"></p><div><table id="b"></table></div>
-<h2>Reputation</h2><p><input id="rip" placeholder="Public IP address" aria-label="Public IP address"> <button id="rep">Check</button></p><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p>
-<h2>Public exposure</h2><p><button id="exp">Check my public IP</button></p><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p>
-<h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div><table id="s"></table></div>
-<h2>Failed Windows logons (24 hours)</h2><p id="lmsg" role="status"></p><div><table id="l"></table></div>
-<h2>Incident reports (30 days)</h2><p id="imsg" role="status">Sign in to see incidents.</p><div><table id="i"></table></div>
-<section id="report" hidden><p><a id="dl">Download this report</a> <button id="rclose">Close</button></p><pre id="rtext" style="white-space:pre-wrap"></pre></section>
-<h2>Security policy</h2><p id="pmsg" role="status"></p><p><button id="pview">Read policy</button> <button id="pok" hidden>I have read it and approve it</button></p>
-<pre id="ptext" style="white-space:pre-wrap" hidden></pre>
-<p><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note"> <button id="rdone">Record weekly review</button></p><div><table id="r"></table></div>
-<h2>Backup and recovery</h2><p id="bmsg" role="status"></p><p><button id="bnow">Back up now</button> <button id="btest">Test restore</button></p><div><table id="bl"></table></div>
-<h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><p><button id="cgo">Run assessment</button> <a id="cdl" hidden>Download assessment</a></p><div><table id="c"></table></div>
-<h2>Alerts (24 hours)</h2><div><table id="a"></table></div>
-<h2>Recent inbound events</h2><div><table id="e"></table></div>
+
+<div id="gate"><canvas id="idle" aria-hidden="true"></canvas>
+<form id="login"><h1>Digital Sentinel</h1><p id="lsum" role="status">Sign in to see what has contacted this laptop.</p>
+<label>Username <input id="user" autocomplete="username" required></label><label>Password <input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Sign in</button></form></div>
+
+<div id="app" hidden>
+<header><h1>Digital Sentinel</h1>
+<nav aria-label="Pages"><a href="#watch">Watch</a><a href="#incidents">Incidents</a><a href="#investigate">Investigate</a><a href="#defend">Defend</a><a href="#govern">Govern</a><a href="#events">Events</a></nav>
+<div class="tools"><button id="mask" aria-pressed="false">Hide addresses</button><button id="full">Full screen</button><button id="out">Sign out</button><span id="clock"></span></div></header>
+<main>
+<div id="watch" data-view>
+ <div id="scopebox"><canvas id="scope" role="img" aria-label="Radar view of addresses that contacted this laptop. The same addresses are listed beside it."></canvas><div id="tip" hidden></div>
+  <div id="key"><span><i class="dot allow"></i>Mostly allowed</span><span><i class="dot drop"></i>Mostly dropped</span><span><i class="dot ring"></i>Has an alert</span><span>Closer to the centre means more recent. Direction is not a location.</span></div></div>
+ <div id="side"><div id="state" role="status"><strong id="sword">Loading</strong><p id="sum"></p></div>
+  <div id="detail" hidden></div><div id="list" aria-label="Addresses seen in 24 hours"></div></div>
+ <div id="time"><div class="head"><h3>Incoming traffic, last 24 hours</h3><p><span><i class="dot allow"></i>Allowed</span><span><i class="dot drop"></i>Dropped</span></p></div><svg id="hours" role="img" aria-label="Incoming events per hour"></svg><div id="btip" hidden></div>
+  <details><summary>Show as a table</summary><div class="tw"><table id="ht"></table></div></details></div>
+ <div id="ports"><h3>Most contacted ports</h3><div id="pbars"></div></div>
+</div>
+<div id="incidents" class="view" data-view hidden>
+ <section><h2>Incidents, last 30 days</h2><p id="imsg" role="status"></p><div class="tw"><table id="i"></table></div>
+  <div id="report" hidden><div class="row"><a id="dl">Download this report</a><button id="rclose">Close</button></div><pre id="rtext"></pre></div></section>
+ <section><h2>Alerts, last 24 hours</h2><div class="tw"><table id="a"></table></div></section>
+ <section><h2>Failed Windows logons, last 24 hours</h2><p id="lmsg" role="status"></p><div class="tw"><table id="l"></table></div></section></div>
+<div id="investigate" class="view" data-view hidden>
+ <section><h2>Reputation</h2><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p><div class="row"><input id="rip" class="addr" placeholder="Public IP address" aria-label="Public IP address"><button id="rep">Check</button></div></section>
+ <section><h2>Public exposure</h2><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p><button id="exp">Check my public IP</button></section>
+ <section><h2>Your network</h2><p id="srv"></p><div class="tw"><table id="n"></table></div></section></div>
+<div id="defend" class="view" data-view hidden>
+ <section><h2>Blocked addresses</h2><p id="msg" role="status">Blocks are temporary and need the collector running.</p><div class="row"><input id="ip" class="addr" placeholder="IP address" aria-label="IP address"><select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select><button id="blk">Block</button></div><div class="tw"><table id="b"></table></div></section>
+ <section><h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div class="tw"><table id="s"></table></div></section></div>
+<div id="govern" class="view" data-view hidden>
+ <section><h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><div class="row"><button id="cgo">Run assessment</button><a id="cdl" hidden>Download assessment</a></div><div class="tw"><table id="c"></table></div></section>
+ <section><h2>Security policy</h2><p id="pmsg" role="status"></p><div class="row"><button id="pview">Read policy</button><button id="pok" class="main" hidden>I have read it and approve it</button></div><pre id="ptext" hidden></pre>
+  <div class="row"><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note"><button id="rdone">Record weekly review</button></div><div class="tw"><table id="r"></table></div></section>
+ <section><h2>Backup and recovery</h2><p id="bmsg" role="status"></p><div class="row"><button id="bnow">Back up now</button><button id="btest">Test restore</button></div><div class="tw"><table id="bl"></table></div></section></div>
+<div id="events" class="view" data-view hidden>
+ <section><h2>Latest 100 incoming events</h2><div class="row"><input id="find" class="addr" placeholder="Filter by address, port or action" aria-label="Filter events" size="32"></div><div class="tw" style="max-height:none"><table id="e"></table></div></section></div>
+</main></div>
+
 <script>
-const $=id=>document.getElementById(id);let token=false;
-function table(el,head,rows){el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();
- r.forEach(v=>{const c=document.createElement(i?"td":"th");c.textContent=v??"-";if(["Critical","High","Medium","Supported","Partial","Gap"].includes(v))c.className=v;tr.append(c)})})}
-async function load(){if(!token)return;try{const r=await fetch("/api/overview",{headers:{"X-Sentinel":"1"}});
- if(r.status==401)signed(false);if(!r.ok){$("sum").textContent=r.status==401?"Session ended. Sign in again.":"Server error "+r.status;return}
- const d=await r.json();$("sum").textContent=`${d.inbound} inbound events, ${d.sources} sources, ${d.blocked} dropped by firewall (24 h)`;
- table($("a"),["Type","Source","Severity","Confidence","Score","Why"],d.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]));
- table($("e"),["Time","Source","Port","Protocol","Action"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]))}
- catch{$("sum").textContent="Cannot reach the API."}}
-async function net(){if(!token)return;try{const r=await fetch("/api/network",{headers:{"X-Sentinel":"1"}});if(!r.ok)return;const d=await r.json();
- $("srv").textContent=`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`;
- table($("n"),["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}catch{$("srv").textContent="Network details unavailable."}}
-let armed="";const H=()=>({"X-Sentinel":"1","Content-Type":"application/json"});
-async function blocks(){if(!token)return;const r=await fetch("/api/blocks",{headers:H()});if(!r.ok)return;const d=await r.json();
- table($("b"),["Address","Status","Expires","Note"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-"]));
- d.forEach((x,i)=>{if(x.status=="active"||x.status=="pending"){const u=document.createElement("button");u.textContent="Unblock";u.onclick=async()=>{await fetch("/api/blocks?ip="+encodeURIComponent(x.ip),{method:"DELETE",headers:H()});blocks()};$("b").rows[i+1].insertCell().append(u)}})}
-const reset=()=>{armed="";$("blk").textContent="Block"};$("ip").oninput=$("min").onchange=reset;
-$("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!token){$("msg").textContent="Sign in first.";return}
- if(armed!==ip+m){armed=ip+m;$("blk").textContent=`Confirm: block ${ip} for ${m} min`;return}reset();
- const r=await fetch("/api/blocks",{method:"POST",headers:H(),body:JSON.stringify({ip,minutes:m})});
- $("msg").textContent=r.ok?"Block requested.":(await r.json()).detail+"";blocks()};
-setInterval(blocks,5000);
-$("rep").onclick=async()=>{if(!token){$("rmsg").textContent="Sign in first.";return}
- const r=await fetch("/api/reputation?ip="+encodeURIComponent($("rip").value.trim()),{headers:H()});const d=await r.json();
- $("rmsg").textContent=!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${new Date(d.checked*1000).toLocaleString()} (AbuseIPDB).`};
-$("exp").onclick=async()=>{if(!token){$("xmsg").textContent="Sign in first.";return}
- const r=await fetch("/api/exposure",{headers:H()});if(!r.ok){$("xmsg").textContent="Lookup failed.";return}const d=await r.json();
- if(d.status=="unknown"){$("xmsg").textContent="Unknown: "+d.note;return}
- const list=a=>a.join(", ")||"none listed",when=new Date(d.checked*1000).toLocaleString();
- $("xmsg").textContent=(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${when} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`};
-async function surface(){if(!token)return;const r=await fetch("/api/surface",{headers:H()});if(!r.ok){$("smsg").textContent="Listening programs unavailable.";return}
- table($("s"),["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
-setInterval(surface,60000);
-async function openReport(ip,kind){$("imsg").textContent="Creating report...";const r=await fetch("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind),{headers:H()});
- if(!r.ok){$("imsg").textContent="Could not create the report.";return}const text=await r.text();
- URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}));$("dl").download="incident-"+(kind=="Port scan"?"scan-":"logons-")+ip.replace(/[^0-9a-z.]/gi,"-")+".md";
- $("rtext").textContent=text;$("report").hidden=false;$("imsg").textContent="Report ready for "+ip+"."}
+const $=id=>document.getElementById(id),H=()=>({"X-Sentinel":"1","Content-Type":"application/json"}),make=(t,p={})=>Object.assign(document.createElement(t),p);
+let signedIn=false,hide=false,data=null,picked=null;
+/* Hiding is for screenshots: it changes what is displayed, not what is stored or downloaded. */
+const M=v=>!hide||v==null?v:String(v).replace(/\b(\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}\b/g,"$1.x.x").replace(/\b[0-9a-f]{1,4}:(?:[0-9a-f]{0,4}:){2,}[0-9a-f]{0,4}|\b[0-9a-f]{1,4}::[0-9a-f:]*/gi,m=>m.split(":")[0]+":x").replace(/(\\Users\\)[^\\]+/g,"$1x");
+const say=(id,t)=>{$(id).textContent=M(t)},at=t=>t?new Date(t*1000).toLocaleString():"never";
+const TONE={Critical:"bad",High:"bad",Gap:"bad",Failed:"bad",Medium:"mid",Partial:"mid",Supported:"good",OK:"good",active:"good"};
+function table(id,head,rows){const el=$(id);el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();r.forEach(v=>{const c=make(i?"td":"th",{textContent:M(v??"-")});if(i&&TONE[v]){const s=make("span",{textContent:v});s.dataset.s=TONE[v];c.replaceChildren(s)}tr.append(c)})})}
+async function get(path,opt={}){const r=await fetch(path,{headers:H(),...opt});if(r.status==401&&signedIn){signed(false);say("lsum","Your session ended. Sign in again.")}return r}
+
+/* ---------- Pages ---------- */
+const pages=[...document.querySelectorAll("[data-view]")].map(v=>v.id);
+function route(){const p=pages.includes(location.hash.slice(1))?location.hash.slice(1):"watch";pages.forEach(x=>$(x).hidden=x!=p);document.querySelectorAll("nav a").forEach(a=>a.hash=="#"+p?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0);if(p=="watch"&&data)draw()}
+addEventListener("hashchange",route);
+
+/* ---------- Scope: every blip is an address from the firewall log ---------- */
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+const RINGS=[[300,"5 min"],[3600,"1 h"],[21600,"6 h"],[86400,"24 h"]],reach=age=>.1+.9*Math.min(1,Math.log1p(Math.max(0,age)/300)/Math.log1p(288));
+function bearing(c){let h=2166136261;for(const ch of c.ip)h=Math.imul(h^ch.charCodeAt(0),16777619);const f=((h>>>0)%1000)/999;return (c.scope=="public"?0:Math.PI)+(f-.5)*2.6}
+let blips=[],hot=null,angle=0,lastFrame=0;
+function sized(cv){const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!=Math.round(w*d)||cv.height!=Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+function face(g,x,y,R,labels){const bg=g.createRadialGradient(x,y,0,x,y,R);bg.addColorStop(0,"#17425c");bg.addColorStop(.55,"#0f2c40");bg.addColorStop(1,"#0a1f2e");g.fillStyle=bg;g.beginPath();g.arc(x,y,R,0,7);g.fill();
+ g.lineWidth=1;g.strokeStyle="#2c5a77";RINGS.forEach(([s])=>{g.beginPath();g.arc(x,y,R*reach(s),0,7);g.stroke()});
+ for(let i=0;i<72;i++){const a=i*Math.PI/36,l=i%6?5:11;g.beginPath();g.moveTo(x+Math.cos(a)*R,y+Math.sin(a)*R);g.lineTo(x+Math.cos(a)*(R-l),y+Math.sin(a)*(R-l));g.stroke()}
+ g.beginPath();g.moveTo(x,y-R);g.lineTo(x,y+R);g.stroke();
+ if(labels){g.fillStyle="#9dbccc";g.font="13px 'Segoe UI',sans-serif";g.textAlign="left";RINGS.forEach(([s,t],i)=>g.fillText(t,x+6,y-R*reach(s)+(i==3?18:-5)));g.font="600 17px Bahnschrift,'Segoe UI',sans-serif";g.textAlign="right";g.fillText("Local network",x-14,y+R-34);g.textAlign="left";g.fillText("Internet",x+14,y+R-34)}}
+function sweep(g,x,y,R){const tail=1.15,c=g.createConicGradient(angle-tail,x,y),f=tail/(2*Math.PI);c.addColorStop(0,"rgba(120,200,240,0)");c.addColorStop(f*.6,"rgba(120,200,240,.07)");c.addColorStop(f,"rgba(120,200,240,.32)");c.addColorStop(Math.min(1,f+.0005),"rgba(120,200,240,0)");g.fillStyle=c;g.beginPath();g.arc(x,y,R,0,7);g.fill();g.strokeStyle="#a9dcf5";g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(angle)*R,y+Math.sin(angle)*R);g.stroke()}
+function draw(){const cv=$("scope");if(!cv.clientWidth||!data)return;const[g,w,h]=sized(cv),R=Math.min(w,h)/2-6,x=w/2,y=h/2,now=Date.now()/1000;face(g,x,y,R,true);if(!calm.matches)sweep(g,x,y,R);
+ const flagged=new Map(data.alerts.map(a=>[a.src_ip,a]));blips=[];
+ [...data.contacts].reverse().forEach(c=>{const a=bearing(c),r=R*reach(now-Date.parse(c.last)/1000),bx=x+Math.cos(a)*r,by=y+Math.sin(a)*r,al=flagged.get(c.ip),size=4+Math.min(9,Math.log2(1+c.events));
+  const behind=((angle-a)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),glow=calm.matches?.6:Math.exp(-behind*.75);
+  g.globalAlpha=.55+.45*glow;const col=c.dropped*2>c.events?"61,155,209":"201,138,27",halo=g.createRadialGradient(bx,by,0,bx,by,size*3.2);halo.addColorStop(0,`rgba(${c.dropped*2>c.events?"120,205,250":"255,200,97"},${.75*glow})`);halo.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=halo;g.beginPath();g.arc(bx,by,size*3.2,0,7);g.fill();
+  g.fillStyle=`rgb(${col})`;g.beginPath();g.arc(bx,by,size,0,7);g.fill();g.strokeStyle="#0a1f2e";g.lineWidth=2;g.stroke();g.globalAlpha=1;
+  if(al){g.strokeStyle="#ff6f5b";g.lineWidth=2.5;g.beginPath();g.arc(bx,by,size+6,0,7);g.stroke()}
+  if(picked==c.ip){g.strokeStyle="#e3f0f6";g.lineWidth=1.5;g.strokeRect(bx-size-11,by-size-11,2*size+22,2*size+22)}
+  if(al||picked==c.ip){g.fillStyle="#e3f0f6";g.font="600 14px Bahnschrift,'Segoe UI',sans-serif";const right=bx<x+R*.45;g.textAlign=right?"left":"right";g.fillText(M(c.ip)+(al?`, ${al.severity}`:""),bx+(right?1:-1)*(size+16),by+5)}
+  blips.push({c,bx,by,size})});
+ const self=flagged.get("this laptop");g.fillStyle="#e3f0f6";g.beginPath();g.arc(x,y,5,0,7);g.fill();if(self){g.strokeStyle="#ff6f5b";g.lineWidth=2.5;g.beginPath();g.arc(x,y,12,0,7);g.stroke()}}
+function idle(){const cv=$("idle"),[g,w,h]=sized(cv),R=Math.min(w,h)/2-4;face(g,w/2,h/2,R,false);if(!calm.matches)sweep(g,w/2,h/2,R)}
+function frame(t){requestAnimationFrame(frame);if(document.hidden||t-lastFrame<33)return;const dt=Math.min(100,t-lastFrame)/1000;lastFrame=t;if(calm.matches&&t%1000>40)return;angle=(angle+dt*.7)%(2*Math.PI);if(!signedIn)idle();else if(!$("watch").hidden)draw()}
+requestAnimationFrame(frame);
+const near=e=>{const b=$("scope").getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;let best=null,d=22;blips.forEach(p=>{const q=Math.hypot(p.bx-mx,p.by-my)-p.size;if(q<d){d=q;best=p}});return best};
+$("scope").onmousemove=e=>{const p=near(e),t=$("tip");t.hidden=!p;$("scope").style.cursor=p?"pointer":"crosshair";if(p){t.textContent=`${M(p.c.ip)}: ${p.c.events} events, ${p.c.dropped} dropped`;const W=$("scopebox").clientWidth;t.style.left=Math.min(p.bx+18,W-t.offsetWidth-4)+"px";t.style.top=Math.max(0,p.by-36)+"px"}};
+$("scope").onmouseleave=()=>{$("tip").hidden=true};$("scope").onclick=e=>{const p=near(e);pick(p?p.c.ip:null)};
+
+const ago=ts=>{const s=(Date.now()-Date.parse(ts))/1000;return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":Math.floor(s/3600)+" h ago"};
+function pick(ip){picked=ip;details();contacts();draw()}
+function details(){const c=data?.contacts.find(x=>x.ip==picked),el=$("detail");el.hidden=!c;if(!c)return;const al=data.alerts.find(a=>a.src_ip==c.ip),row=make("div"),add=(t,f)=>{const b=make("button",{textContent:t});b.onclick=f;row.append(b)};
+ if(al)add("View report",()=>{location.hash="incidents";openReport(al.src_ip,al.kind)});
+ if(c.scope=="public")add("Check reputation",()=>{location.hash="investigate";$("rip").value=c.ip;$("rep").click()});
+ add("Block...",()=>{location.hash="defend";$("ip").value=c.ip;reset();$("blk").focus()});add("Close",()=>pick(null));
+ const p=t=>make("p",{textContent:t});el.replaceChildren(make("h3",{textContent:M(c.ip)}),p(`${c.scope[0].toUpperCase()+c.scope.slice(1)} address, last seen ${ago(c.last)}`),p(`${c.events} events, ${c.dropped} dropped`),p(c.ports.length?"Ports: "+c.ports.join(", "):"No ports (for example ping or multicast)"),...(al?[p(`${al.severity} alert: ${al.why.join("; ")}`)]:[]),row)}
+let listKey="";
+function contacts(){const el=$("list"),flagged=new Set(data.alerts.map(a=>a.src_ip)),rows=[...data.contacts].sort((a,b)=>flagged.has(b.ip)-flagged.has(a.ip)),key=JSON.stringify([rows.map(c=>[c.ip,c.events,ago(c.last)]),picked,hide,[...flagged]]);if(key==listKey)return;listKey=key;
+ const focus=el.contains(document.activeElement)?document.activeElement.dataset.ip:null,top=el.scrollTop;
+ el.replaceChildren(...rows.map(c=>{const b=make("button");b.dataset.ip=c.ip;b.setAttribute("aria-pressed",picked==c.ip);const d=make("i",{className:"dot "+(flagged.has(c.ip)?"ring":c.dropped*2>c.events?"drop":"allow")});b.append(d,make("b",{textContent:M(c.ip)}),make("small",{textContent:ago(c.last)}));b.onclick=()=>pick(picked==c.ip?null:c.ip);return b}));
+ if(!rows.length)el.append(make("p",{textContent:"No other device has contacted this laptop in 24 hours."}));
+ el.scrollTop=top;if(focus)[...el.children].find(b=>b.dataset.ip==focus)?.focus({preventScroll:true})}
+
+/* ---------- Charts ---------- */
+const NAMES={53:"DNS",67:"DHCP",68:"DHCP",80:"Web",123:"Time",135:"Windows RPC",137:"NetBIOS",138:"NetBIOS",139:"NetBIOS",443:"Secure web",445:"File sharing",902:"VMware",912:"VMware",1900:"Device discovery",3389:"Remote Desktop",5353:"Local names",5355:"Local names"};
+function hours(){const s=$("hours"),W=s.clientWidth||600,HT=s.clientHeight||144,B=HT-20,max=Math.max(1,...data.hours.map(h=>h.allow+h.drop)),step=(W-42)/24,bw=Math.min(24,step-3),ns="http://www.w3.org/2000/svg";s.setAttribute("viewBox",`0 0 ${W} ${HT}`);s.replaceChildren();
+ const add=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;s.append(e);return e},scale=v=>v/max*(B-12);
+ add("line",{x1:38,x2:W,y1:B,y2:B,stroke:"#22465e"});add("line",{x1:38,x2:W,y1:B-scale(max),y2:B-scale(max),stroke:"#22465e"});add("text",{x:32,y:B-scale(max)+4,"text-anchor":"end"},max);add("text",{x:32,y:B+4,"text-anchor":"end"},0);
+ const cap=(x,y,h,w,c)=>{if(h>0){const r=Math.min(4,h,w/2);add("path",{d:`M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`,fill:c})}};
+ data.hours.forEach((h,i)=>{const x=40+i*step,d=scale(h.drop),a=scale(h.allow),gap=d&&a?2:0;if(d&&a){add("rect",{x,y:B-d,width:bw,height:d,fill:"#3d9bd1"});cap(x,B-d-gap-Math.max(1,a-gap),Math.max(1,a-gap),bw,"#c98a1b")}else cap(x,B-(d||a),d||a,bw,d?"#3d9bd1":"#c98a1b");
+  const t=new Date(h.t);if(i%4==0)add("text",{x,y:HT-3},t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));
+  const hit=add("rect",{x:x-1,y:0,width:step,height:B,fill:"transparent"});hit.onmouseenter=()=>{const b=$("btip");b.hidden=false;b.textContent=`From ${t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}: ${h.allow} allowed, ${h.drop} dropped`;b.style.top="1.6rem";b.style.left=Math.min(x,W-b.offsetWidth-4)+"px"};hit.onmouseleave=()=>{$("btip").hidden=true}});
+ table("ht",["Hour from","Allowed","Dropped"],data.hours.map(h=>[new Date(h.t).toLocaleString(),h.allow,h.drop]));
+ const top=Math.max(1,...data.ports.map(p=>p.count));$("pbars").replaceChildren(...data.ports.flatMap(p=>{const i=make("i");i.style.width=p.count/top*100+"%";return[make("span",{textContent:`${p.port} ${NAMES[p.port]||p.protocol}`}),i,make("span",{textContent:p.count})]}));if(!data.ports.length)$("pbars").textContent="No port traffic yet."}
+addEventListener("resize",()=>{if(data&&!$("watch").hidden)hours()});
+
+/* ---------- Data ---------- */
+function state(){const n=data.alerts.length,rank=["Medium","High","Critical"],worst=data.alerts.reduce((m,a)=>rank.indexOf(a.severity)>rank.indexOf(m)?a.severity:m,"Medium"),stopped=Date.now()/1000-data.collector>180,totals=`${data.inbound} incoming events from ${data.sources} addresses in 24 hours. ${data.blocked} dropped by the firewall.`;
+ $("state").className=stopped?"off":!n?"":worst=="Medium"?"warn":"bad";say("sword",stopped?"Collector stopped":n?`${worst} alert`:"All quiet");
+ say("sum",(stopped?"Nothing new is being recorded. Start the collector in the Administrator window. ":n?`${n} ${n==1?"alert":"alerts"} to review. `:"No alerts. ")+totals)}
+function events(){const q=$("find").value.trim().toLowerCase();table("e",["Time","Source","Port","Protocol","Action"],data.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]).filter(r=>!q||r.join(" ").toLowerCase().includes(q)))}
+$("find").oninput=()=>data&&events();
+async function load(){if(!signedIn)return;try{const r=await get("/api/overview");if(!r.ok){if(signedIn){$("state").className="off";say("sword","Server error");say("sum","The server answered with error "+r.status+". Check its terminal.")}return}data=await r.json();
+ state();details();contacts();if(!$("watch").hidden)hours();events();table("a",["Type","Source","Severity","Confidence","Score","Why"],data.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]))}
+ catch(e){console.error(e);$("state").className="off";say("sword","No connection");say("sum","The server is not answering. Start it in the VS Code terminal.")}}
+async function net(){if(!signedIn)return;const r=await get("/api/network");if(!r.ok){say("srv","Network details unavailable.");return}const d=await r.json();say("srv",`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`);table("n",["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}
+let armed="";
+async function blocks(){if(!signedIn)return;const r=await get("/api/blocks");if(!r.ok)return;const d=await r.json();table("b",["Address","Status","Expires","Note"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-"]));
+ d.forEach((x,i)=>{if(x.status=="active"||x.status=="pending"){const u=make("button",{textContent:"Unblock"});u.onclick=async()=>{await get("/api/blocks?ip="+encodeURIComponent(x.ip),{method:"DELETE"});blocks()};$("b").rows[i+1].insertCell().append(u)}})}
+const reset=()=>{armed="";$("blk").textContent="Block";$("blk").className=""};$("ip").oninput=$("min").onchange=reset;
+$("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!ip){say("msg","Enter an IP address first.");return}if(armed!==ip+m){armed=ip+m;$("blk").textContent=M(`Confirm: block ${ip} for ${m} min`);$("blk").className="main";return}reset();
+ const r=await get("/api/blocks",{method:"POST",body:JSON.stringify({ip,minutes:m})});say("msg",r.ok?"Block requested.":(await r.json()).detail+"");blocks()};
+$("rep").onclick=async()=>{const r=await get("/api/reputation?ip="+encodeURIComponent($("rip").value.trim())),d=await r.json();say("rmsg",!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${at(d.checked)} (AbuseIPDB).`)};
+$("exp").onclick=async()=>{const r=await get("/api/exposure");if(!r.ok){say("xmsg","Lookup failed.");return}const d=await r.json();if(d.status=="unknown"){say("xmsg","Unknown: "+d.note);return}const list=a=>a.join(", ")||"none listed";
+ say("xmsg",(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${at(d.checked)} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`)};
+async function surface(){if(!signedIn)return;const r=await get("/api/surface");if(!r.ok){say("smsg","Listening programs unavailable.");return}table("s",["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
+let reportText="";
+async function openReport(ip,kind){say("imsg","Creating report...");const r=await get("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind));if(!r.ok){say("imsg","Could not create the report.");return}reportText=await r.text();
+ URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([reportText],{type:"text/markdown"}));$("dl").download="incident-"+(kind=="Port scan"?"scan-":"logons-")+ip.replace(/[^0-9a-z.]/gi,"-")+".md";say("rtext",reportText);$("report").hidden=false;say("imsg","Report ready for "+ip+".")}
 $("rclose").onclick=()=>{$("report").hidden=true};
-async function incidents(){if(!token)return;const r=await fetch("/api/incidents",{headers:H()});if(!r.ok){$("imsg").textContent="Incidents unavailable.";return}const d=await r.json();
- if($("report").hidden)$("imsg").textContent=d.length?"":"No incidents in the last 30 days.";
- table($("i"),["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));
- d.forEach((x,n)=>{const b=document.createElement("button");b.textContent="View report";b.onclick=()=>openReport(x.src_ip,x.kind);$("i").rows[n+1].cells[5].replaceChildren(b)})}
-setInterval(incidents,60000);
-async function logonView(){if(!token)return;const r=await fetch("/api/logons",{headers:H()});if(!r.ok){$("lmsg").textContent="Failed logons unavailable.";return}const d=await r.json();
- const old=Date.now()/1000-d.checked>120;
- $("lmsg").textContent=(d.checked?`${d.total} failed logons. Last checked ${new Date(d.checked*1000).toLocaleString()}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":"");
- table($("l"),["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))}
-setInterval(logonView,15000);
-async function policyView(){if(!token)return;const r=await fetch("/api/policy",{headers:H()});if(!r.ok){$("pmsg").textContent="Policy unavailable.";return}const d=await r.json();const day=t=>new Date(t*1000).toLocaleDateString();
- $("pmsg").textContent=d.version?`Version ${d.version}. ${d.approved?"Approved "+day(d.approved):"Not approved yet"}. ${d.due?(d.review_ok?"Next review due ":"Review overdue since ")+day(d.due):"No review recorded yet"}. Events and failed logons are deleted after ${d.retention_days} days${d.purged?", last checked "+new Date(d.purged.ran*1000).toLocaleString():" once the new collector runs"}.`:"SECURITY_POLICY.md is missing.";
- $("ptext").textContent=d.text;$("pok").hidden=!!d.approved||$("ptext").hidden||!d.version;
- table($("r"),["Reviewed","Incidents seen","Note"],d.reviews.map(x=>[new Date(x.ts*1000).toLocaleString(),x.incidents,x.note||"-"]))}
+async function incidents(){if(!signedIn)return;const r=await get("/api/incidents");if(!r.ok){say("imsg","Incidents unavailable.");return}const d=await r.json();if($("report").hidden)say("imsg",d.length?"":"No incidents in the last 30 days.");
+ table("i",["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));d.forEach((x,n)=>{const b=make("button",{textContent:"View report"});b.onclick=()=>openReport(x.src_ip,x.kind);$("i").rows[n+1].cells[5].replaceChildren(b)})}
+async function logonView(){if(!signedIn)return;const r=await get("/api/logons");if(!r.ok){say("lmsg","Failed logons unavailable.");return}const d=await r.json(),old=Date.now()/1000-d.checked>180;say("lmsg",(d.checked?`${d.total} failed logons. Last checked ${at(d.checked)}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":""));table("l",["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))}
+async function policyView(){if(!signedIn)return;const r=await get("/api/policy");if(!r.ok){say("pmsg","Policy unavailable.");return}const d=await r.json(),day=t=>new Date(t*1000).toLocaleDateString();
+ say("pmsg",d.version?`Version ${d.version}. ${d.approved?"Approved "+day(d.approved):"Not approved yet"}. ${d.due?(d.review_ok?"Next review due ":"Review overdue since ")+day(d.due):"No review recorded yet"}. Events and failed logons are deleted after ${d.retention_days} days${d.purged?", last checked "+at(d.purged.ran):" once the new collector runs"}.`:"SECURITY_POLICY.md is missing.");
+ $("ptext").textContent=d.text;$("pok").hidden=!!d.approved||$("ptext").hidden||!d.version;table("r",["Reviewed","Incidents seen","Note"],d.reviews.map(x=>[at(x.ts),x.incidents,x.note||"-"]))}
 $("pview").onclick=()=>{const t=$("ptext");t.hidden=!t.hidden;$("pview").textContent=t.hidden?"Read policy":"Close policy";policyView()};
-$("pok").onclick=async()=>{const r=await fetch("/api/policy/approve",{method:"POST",headers:H()});if(!r.ok){$("pmsg").textContent="Could not approve.";return}policyView()};
-$("rdone").onclick=async()=>{const r=await fetch("/api/reviews",{method:"POST",headers:H(),body:JSON.stringify({note:$("rnote").value})});if(!r.ok){$("pmsg").textContent="Could not record the review.";return}$("rnote").value="";policyView()};
-async function backupView(note=""){if(!token)return;const r=await fetch("/api/backup",{headers:H()});if(!r.ok){$("bmsg").textContent="Backup status unavailable.";return}const d=await r.json();const at=t=>t?new Date(t*1000).toLocaleString():"never";
- $("bmsg").textContent=`${note}${d.count} backups in ${d.folder}. Last backup: ${at(d.backup)}. Last restore test: ${at(d.test)}. Copy the newest one to a USB drive each week.`;
- table($("bl"),["Time","Action","File","Result","Detail"],d.log.map(x=>[at(x.ts),x.action,x.name,x.ok?"OK":"Failed",x.detail]))}
-async function backupDo(path,done){if(!token){$("bmsg").textContent="Sign in first.";return}$("bnow").disabled=$("btest").disabled=true;$("bmsg").textContent="Working...";
- try{const r=await fetch(path,{method:"POST",headers:H()});await backupView(r.ok?done+" ":(await r.json()).detail+" ")}catch{$("bmsg").textContent="Cannot reach the API."}finally{$("bnow").disabled=$("btest").disabled=false}}
+$("pok").onclick=async()=>{const r=await get("/api/policy/approve",{method:"POST"});if(!r.ok){say("pmsg","Could not approve.");return}policyView()};
+$("rdone").onclick=async()=>{const r=await get("/api/reviews",{method:"POST",body:JSON.stringify({note:$("rnote").value})});if(!r.ok){say("pmsg","Could not record the review.");return}$("rnote").value="";policyView()};
+async function backupView(note=""){if(!signedIn)return;const r=await get("/api/backup");if(!r.ok){say("bmsg","Backup status unavailable.");return}const d=await r.json();say("bmsg",`${note}${d.count} ${d.count==1?"backup":"backups"} in ${d.folder}. Last backup: ${at(d.backup)}. Last restore test: ${at(d.test)}. Copy the newest one to a USB drive each week.`);table("bl",["Time","Action","File","Result","Detail"],d.log.map(x=>[at(x.ts),x.action,x.name,x.ok?"OK":"Failed",x.detail]))}
+async function backupDo(path,done){$("bnow").disabled=$("btest").disabled=true;say("bmsg","Working...");try{const r=await get(path,{method:"POST"});await backupView(r.ok?done+" ":(await r.json()).detail+". ")}catch{say("bmsg","The server is not answering.")}finally{$("bnow").disabled=$("btest").disabled=false}}
 $("bnow").onclick=()=>backupDo("/api/backup","Backup saved.");$("btest").onclick=()=>backupDo("/api/backup/test","Restore test passed.");
-$("cgo").onclick=async()=>{if(!token){$("cmsg").textContent="Sign in first.";return}$("cmsg").textContent="Checking evidence...";
- const r=await fetch("/api/compliance",{headers:H()});if(!r.ok){$("cmsg").textContent="Assessment failed.";return}const d=await r.json();
- $("cmsg").textContent=Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.";
- table($("c"),["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
+$("cgo").onclick=async()=>{say("cmsg","Checking evidence...");const r=await get("/api/compliance");if(!r.ok){say("cmsg","Assessment failed.");return}const d=await r.json();say("cmsg",Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.");table("c",["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
  URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
-function signed(on){token=on;$("login").hidden=on;$("out").hidden=!on}
-const start=()=>{signed(true);load();net();blocks();surface();incidents();logonView();policyView();backupView()};
-$("login").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});
- $("pw").value="";if(r.ok)start();else $("sum").textContent=(await r.json()).detail+""};
-$("out").onclick=async()=>{await fetch("/api/logout",{method:"POST",headers:H()});location.reload()};
-fetch("/api/overview",{headers:H()}).then(r=>{if(r.ok)start()});setInterval(net,60000);setInterval(load,5000);
-</script>
+
+/* ---------- Session ---------- */
+const slow=()=>{net();blocks();surface();incidents();logonView();policyView();backupView()};
+function signed(on){signedIn=on;$("gate").hidden=on;$("app").hidden=!on}
+const start=()=>{signed(true);route();load();slow()};
+$("login").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});$("pw").value="";if(r.ok)start();else say("lsum",(await r.json()).detail+"")}catch{say("lsum","The server is not answering.")}};
+$("out").onclick=async()=>{await get("/api/logout",{method:"POST"});location.reload()};
+$("mask").onclick=()=>{hide=!hide;$("mask").setAttribute("aria-pressed",hide);$("mask").textContent=hide?"Show addresses":"Hide addresses";document.body.classList.toggle("hide",hide);$("cmsg").textContent=M($("cmsg").textContent);$("rmsg").textContent="Sends the address to AbuseIPDB.";$("xmsg").textContent="Sends your public IP to Shodan InternetDB.";if(reportText)say("rtext",reportText);say("imsg","");if(data){state();details();contacts();events()}load();slow();reset()};
+$("full").hidden=!document.fullscreenEnabled;$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})};tick();setInterval(tick,1000);
+setInterval(load,5000);setInterval(blocks,5000);setInterval(logonView,15000);setInterval(()=>{net();surface();incidents()},60000);
+fetch("/api/overview",{headers:H()}).then(r=>{if(r.ok)start()}).catch(()=>{});
+</script></html>

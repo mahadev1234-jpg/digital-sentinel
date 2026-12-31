@@ -6,6 +6,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 
 ## Features
 
+- Shows every address that contacted the laptop on a live radar view, built only from real events
 - Collects firewall events, keeping identical packets and avoiding duplicates after restarts
 - Detects port scans and shows why each alert was raised
 - Detects repeated failed Windows logons (event 4625) and compares them with port scans

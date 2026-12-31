@@ -12,6 +12,7 @@ from .core import connect
 from .detect import alerts
 from .intel import cached, enrich, lookup
 from .netinfo import snapshot, system_servers
+from .stats import summarise
 from .surface import audit
 
 app = FastAPI(title="Digital Sentinel", docs_url=None, redoc_url=None, openapi_url=None)
@@ -65,13 +66,15 @@ def page():
 
 @app.get("/api/overview", dependencies=[Depends(auth)])
 def overview():
-    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    now = datetime.now(timezone.utc)
+    since = (now - timedelta(hours=24)).isoformat()
     with connect() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=? ORDER BY ts DESC", (since,))]
     inbound = list(external(rows))
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
-            "alerts": find_alerts(inbound, failed_logons(since)), "recent": inbound[:100]}
+            "alerts": find_alerts(inbound, failed_logons(since)), "recent": inbound[:100],
+            "collector": logons.state()["checked"], **summarise(inbound, now)}
 
 @app.get("/api/network", dependencies=[Depends(auth)])
 def network():
