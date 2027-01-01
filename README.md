@@ -18,6 +18,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Follows a written [security policy](SECURITY_POLICY.md): deletes events after 90 days and records weekly reviews
 - Watches for break-in signs: sign-ins after failures, remote sign-ins, new accounts, administrators and services, cleared logs, and Defender changes
 - Lists programs that contact the internet and can check the addresses with AbuseIPDB (off until you turn it on)
+- Builds a full profile for any address, and lists devices on your network with an alert for new ones
 - Starts with Windows and shows a notification for new alerts
 - Backs up its database, tests the restore and has a written [recovery plan](RECOVERY_PLAN.md)
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
@@ -125,4 +126,4 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 
 ## Roadmap
 
-Web attack detection, full IP profiles, domain exposure checks and a photo watch.
+Web attack detection, domain exposure checks and a photo watch.

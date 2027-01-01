@@ -158,3 +158,15 @@ def build_outgoing(alert, rows, responses=()):
                    "Block the address on the Defend page. This stops contact in both directions, and may break the program."],
                   responses, ["Many websites and programs can share one address, so a good program can contact a reported one.",
                               "Connections are sampled every 10 seconds, so short ones can be missed."])
+
+
+def build_device(alert, found, responses=()):
+    body = ["## Device", "", "| Network | Hardware address | First seen | Last seen |", "|---|---|---|---|",
+            *[f"| {d['network_name']} | {d['mac']} | {local(d['first'])} | {local(d['last'])} |" for d in found]]
+    return simple(f"new device {alert['src_ip']} on a watched network", alert, "T1200 Hardware Additions (Initial Access)",
+                  "ID.AM-01 (hardware is inventoried) and DE.CM-01 (networks are monitored)", body,
+                  ["Ask the people at home whether it is theirs. Most new devices are a phone, a TV or a guest.",
+                   "If it is known, give it a name on the Investigate page. This closes the alert.",
+                   "If nobody knows it, change the Wi-Fi password and check the router's list of connected devices."],
+                  responses, ["Only devices that this laptop has noticed are listed. The router has the full list.",
+                              "Phones can change their hardware address, so a known phone can look new."])

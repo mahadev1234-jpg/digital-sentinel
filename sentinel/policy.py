@@ -29,7 +29,7 @@ def purge(db=None):
     with connect(db) as c:
         setup(c)
         deleted = c.execute("DELETE FROM events WHERE ts<?", (limit,)).rowcount
-        for table, column in (("logons", "ts"), ("signs", "ts"), ("outgoing", "last")):
+        for table, column in (("logons", "ts"), ("signs", "ts"), ("outgoing", "last"), ("devices", "last")):
             if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                 deleted += c.execute(f"DELETE FROM {table} WHERE {column}<?", (limit,)).rowcount
         c.execute("INSERT OR REPLACE INTO retention VALUES (1,?,?)", (time.time(), deleted))

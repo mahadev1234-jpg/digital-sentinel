@@ -8,7 +8,7 @@ import os, sqlite3, sys, time
 from pathlib import Path
 from .core import collect
 from .blocking import process
-from . import logons, outgoing, policy, signs
+from . import devices, logons, outgoing, policy, signs
 
 DEFAULT_LOG = os.path.expandvars(r"%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log")
 
@@ -26,7 +26,8 @@ def main(args):
     print(f"Watching {log}" + ("" if service else " (Ctrl+C to stop)"))
     jobs = [{"name": "failed Windows logons", "run": logons.collect, "every": 30, "next": 0, "error": None},
             {"name": "break-in signs", "run": signs.collect, "every": 60, "next": 0, "error": None},
-            {"name": "outgoing connections", "run": outgoing.record, "every": 10, "next": 0, "error": None}]
+            {"name": "outgoing connections", "run": outgoing.record, "every": 10, "next": 0, "error": None},
+            {"name": "new devices", "run": devices.collect, "every": 60, "next": 0, "error": None}]
     next_purge, last_retry = 0, None
     while True:
         try:

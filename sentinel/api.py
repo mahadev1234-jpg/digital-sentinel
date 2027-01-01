@@ -1,4 +1,4 @@
-import ipaddress, socket
+import getpass, ipaddress, socket
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import psutil
@@ -6,10 +6,11 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, backup, compliance, exposure, logons, notify, outgoing, policy, report, signs
+from . import auth as accounts, backup, compliance, devices, exposure, logons, notify, outgoing, policy, profile, report, signs
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
+from . import intel
 from .intel import cached, enrich, lookup
 from .netinfo import snapshot, system_servers
 from .stats import summarise
@@ -62,12 +63,12 @@ def find_alerts(inbound, failures, since):
     """Everything worth reviewing, most serious first. Failed logons are compared with the scans."""
     scans = alerts(inbound)
     found = enrich(scans + logons.alerts(failures, scans))
-    found += signs.alerts(break_in_signs(since, failures)) + outgoing.alerts(outgoing.recent(since))
+    found += signs.alerts(break_in_signs(since, failures)) + outgoing.alerts(outgoing.recent(since)) + devices.alerts(since)
     return sorted(found, key=lambda a: -a["score"])
 
 @app.get("/")
 def page():
-    return FileResponse(Path(__file__).with_name("dashboard.html"))
+    return FileResponse(Path(__file__).with_name("dashboard.html"), headers={"Cache-Control": "no-store"})
 
 def day_alerts():
     """Alerts from the last 24 hours and the collector's last check, for notifications."""
@@ -83,6 +84,12 @@ def notify_test():
     except Exception as e:
         raise HTTPException(500, f"Windows did not show it: {str(e)[:150]}")
 
+def private_names():
+    """Words that Hide addresses should also cover."""
+    networks = devices.listing()
+    names = {getpass.getuser(), socket.gethostname()} | {n["name"] for n in networks} | {d["name"] for n in networks for d in n["devices"]}
+    return sorted((n for n in names if len(n) > 2 and n not in ("Router", "Unnamed network")), key=len, reverse=True)
+
 @app.get("/api/overview", dependencies=[Depends(auth)])
 def overview():
     now = datetime.now(timezone.utc)
@@ -93,7 +100,7 @@ def overview():
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
             "alerts": find_alerts(inbound, failed_logons(since), since), "recent": inbound[:100],
-            "collector": logons.state()["checked"], **summarise(inbound, now)}
+            "collector": logons.state()["checked"], "names": private_names(), **summarise(inbound, now)}
 
 @app.get("/api/network", dependencies=[Depends(auth)])
 def network():
@@ -191,6 +198,8 @@ def incident_report(ip: str, kind: str = "Port scan"):
     if kind in signs.KINDS:
         rows = [r for r in break_in_signs(since, failures) if r["kind"] == kind and r["src_ip"] == ip]
         return report.build_signs(alert, rows, signs.KINDS[kind], system_servers(), block_history(ip))
+    if kind == devices.KIND:
+        return report.build_device(alert, devices.find(ip), block_history(ip))
     if kind == outgoing.KIND:
         return report.build_outgoing(alert, [r for r in outgoing.recent(since) if r["ip"] == ip], block_history(ip))
     return report.build(alert, events, system_servers(), audit(), cached(ip), block_history(ip))
@@ -235,3 +244,37 @@ def backup_test():
         backup.test()
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+@app.get("/api/profile", dependencies=[Depends(auth)])
+def address_profile(ip: str):
+    try:
+        found = profile.build(ip)
+    except ValueError:
+        raise HTTPException(400, "Not a valid IP address")
+    ip, since = found["ip"], (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
+    block = next((b for b in listing() if b["ip"] == ip), None)
+    return {**found, "alerts": [a for a in recent_history()[2] if a["src_ip"] == ip], "reputation": intel.stored(ip),
+            "programs": [{k: r[k] for k in ("program", "port", "first", "last")} for r in outgoing.recent(since) if r["ip"] == ip],
+            "block": block["status"] if block else None, "blocks": block_history(ip),
+            "devices": devices.find(ip), "own": ip in {str(a) for a in own_addresses()}}
+
+class Watch(BaseModel):
+    network: str = Field(max_length=17)
+    on: bool
+
+class Name(BaseModel):
+    network: str = Field(max_length=17)
+    mac: str = Field(max_length=17)
+    name: str = Field("", max_length=40)
+
+@app.get("/api/devices", dependencies=[Depends(auth)])
+def devices_view():
+    return devices.listing()
+
+@app.post("/api/devices/watch", dependencies=[Depends(auth)])
+def devices_watch(body: Watch):
+    devices.watch(body.network, body.on)
+
+@app.post("/api/devices/name", dependencies=[Depends(auth)])
+def devices_name(body: Name):
+    devices.rename(body.network, body.mac, body.name)

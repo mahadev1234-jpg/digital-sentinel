@@ -17,6 +17,13 @@ def cached(ip, db=None):
     if row and time.time() - row["ts"] < 86400:
         return {**json.loads(row["result"]), "checked": row["ts"]}
 
+def stored(ip, db=None):
+    """The last result however old it is, with its time. Used on the profile page."""
+    with connect(db) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS intel(ip TEXT PRIMARY KEY, ts REAL, result TEXT)")
+        row = c.execute("SELECT * FROM intel WHERE ip=?", (ip,)).fetchone()
+    return {**json.loads(row["result"]), "checked": row["ts"]} if row else None
+
 def lookup(text, db=None, get=fetch):
     """status is ok, skipped or unknown. Unknown never means clean."""
     ip = ipaddress.ip_address(text.strip().split("%")[0])

@@ -25,6 +25,7 @@ def connect(db=None):
         CREATE TABLE IF NOT EXISTS events(file_id TEXT, pos INTEGER, {', '.join(COLS)},
           UNIQUE(file_id, pos));
         CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts);
+        CREATE INDEX IF NOT EXISTS ix_events_src ON events(src_ip, ts);
         CREATE TABLE IF NOT EXISTS checkpoints(file_id TEXT PRIMARY KEY, pos INTEGER, bad INTEGER);
         """)
         with c:
