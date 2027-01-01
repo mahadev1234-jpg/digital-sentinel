@@ -135,7 +135,7 @@ def simple(title, alert, mapping, nist, body, actions, responses, limits):
 def build_signs(alert, rows, kind, servers, responses=()):
     _, mapping, first = kind
     body = ["## What Windows recorded", "", "| Time | Detail |", "|---|---|", *[f"| {local(r['ts'])} | {r['detail']} |" for r in rows[:100]]]
-    actions = [first, "Check what else happened around the same time on the Incidents and Events pages."]
+    actions = [first, "Check what else happened around the same time on the Incidents and Event log pages."]
     if alert["src_ip"] in servers["gateways"] or alert["src_ip"] in servers["dns"]:
         actions.append("Do NOT block: this address is currently your gateway or DNS server.")
     elif alert["src_ip"] != "this laptop":

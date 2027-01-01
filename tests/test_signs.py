@@ -15,8 +15,8 @@ def stored(tmp_path, events, **more):
 
 def test_each_sign_is_recognised(tmp_path):
     rows = stored(tmp_path, [
-        event(1, 4720, TargetUserName="evil", SubjectUserName="mahadev"),
-        event(2, 4732, TargetSid="S-1-5-32-544", Member="PC\\evil", SubjectUserName="mahadev"),
+        event(1, 4720, TargetUserName="evil", SubjectUserName="alex"),
+        event(2, 4732, TargetSid="S-1-5-32-544", Member="PC\\evil", SubjectUserName="alex"),
         event(3, 4732, TargetSid="S-1-5-32-545", Member="PC\\evil"),                       # ordinary Users group
         event(4, 1102, SubjectUserName="evil"), event(5, 5001, "Defender"),
         event(6, 5007, "Defender", **{"New Value": r"HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\x = 0x0"}),

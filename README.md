@@ -2,7 +2,9 @@
 
 A local network monitoring and response tool for a Windows laptop. It reads the Windows Defender Firewall log, detects port scanning, explains each alert and lets you block an address for a limited time.
 
-Version 1. It is not yet a full security platform (see Roadmap).
+![Overview page with a live radar view, alerts to review and recent contacts](docs/overview.png)
+
+The screenshots come from a real laptop, with the built-in "Hide private details" option turned on. It is a learning project for one laptop, not a replacement for antivirus or a company security platform.
 
 ## Features
 
@@ -24,6 +26,16 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
 - Checks a public IP's reputation with AbuseIPDB
 - Shows what Shodan InternetDB records about your public IP
+
+## Screenshots
+
+An incident report explains why an alert was raised, what Windows recorded and what to do next:
+
+![Incident report for a new account, with evidence, recommended actions and framework mapping](docs/report.png)
+
+The self-assessment shows gaps and missing evidence as well as strengths:
+
+![NIST CSF 2.0 self-assessment with a coverage chart](docs/govern.png)
 
 ## How it works
 
@@ -103,11 +115,15 @@ Unrecognised account names are not stored, because people sometimes type a passw
 
 An Nmap scan of 1,000 ports from a phone produced log entries for only six, most likely those with a program listening. The original 10-port rule raised no alert, so a 4-port rule was added.
 
+## A real performance finding
+
+The dashboard sometimes ignored clicks. Lists and buttons were being replaced every few seconds, so a refresh that arrived between pressing and releasing the mouse lost the click: 12 of 30 clicks failed in a test that forced this. Elements are now updated in place, and none of 30 failed. The same work made scan analysis of a 6,000-packet flood faster, from about 1.2 seconds to 0.02, with identical results in 1,500 random comparisons.
+
 ## Data sent to other services
 
 | Service | What is sent | When |
 |---|---|---|
-| api.ipify.org, checkip.amazonaws.com | Your request (reveals your public IP) | While the dashboard is connected, or on an exposure check |
+| api.ipify.org, checkip.amazonaws.com | Your request (reveals your public IP) | While the My exposure page is open, or on an exposure check |
 | AbuseIPDB | The public IP you enter | When you click Check |
 | AbuseIPDB | Addresses contacted by programs other than web browsers, at most 200 a day | Only if you turn on automatic checks |
 | Shodan InternetDB (non-commercial use) | Your public IP | When you click the exposure button |
