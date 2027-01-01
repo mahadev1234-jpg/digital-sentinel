@@ -1,9 +1,18 @@
 """Explainable scan detection over inbound events."""
 import ipaddress
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
 from datetime import datetime
+from functools import lru_cache
 
 SENSITIVE = {22, 445, 3389, 5985}
+
+@lru_cache(maxsize=20000)
+def aimed_here(src, dst):
+    """False for loopback, multicast and broadcast. Remembered, because the same addresses repeat thousands of times."""
+    try:
+        return not (ipaddress.ip_address(src).is_loopback or ipaddress.ip_address(dst).is_multicast or dst.endswith(".255"))
+    except ValueError:
+        return False
 
 def is_probe(e):
     """Skip likely replies to our own traffic and multicast noise."""
@@ -11,19 +20,14 @@ def is_probe(e):
         return False
     if e["dst_port"] >= 49152 or (e["protocol"] == "TCP" and "A" in e["tcpflags"]):
         return False
-    try:
-        src, dst = ipaddress.ip_address(e["src_ip"]), ipaddress.ip_address(e["dst_ip"])
-    except ValueError:
-        return False
-    return not (src.is_loopback or dst.is_multicast or str(dst).endswith(".255"))
+    return aimed_here(e["src_ip"], e["dst_ip"])
 
-def score(window):
-    ports = {e["dst_port"] for e in window}
+def score(ports, attempts, allowed):
     rules = [(len(ports) >= 10, 35, f"{len(ports)} ports in 60 s"),
              (4 <= len(ports) < 10, 25, f"{len(ports)} ports in 60 s"),
-             (len(window) >= 20, 15, f"{len(window)} attempts in 60 s"),
-             (bool(ports & SENSITIVE), 10, f"sensitive ports {sorted(ports & SENSITIVE)}"),
-             (any(e["action"] == "ALLOW" for e in window), 10, "some traffic was allowed")]
+             (attempts >= 20, 15, f"{attempts} attempts in 60 s"),
+             (bool(SENSITIVE & ports), 10, f"sensitive ports {sorted(SENSITIVE & ports)}"),
+             (allowed > 0, 10, "some traffic was allowed")]
     return sum(p for hit, p, _ in rules if hit), [f"+{p} {why}" for hit, p, why in rules if hit], len(ports)
 
 def alerts(events):
@@ -34,11 +38,19 @@ def alerts(events):
     out = []
     for src, items in by_src.items():
         items.sort(key=lambda x: x[0])
-        start, best = 0, (0, [], 0, None)
-        for end, (t, _) in enumerate(items):
-            while (t - items[start][0]).total_seconds() > 60:
-                start += 1
-            s, why, n = score([e for _, e in items[start:end + 1]])
+        # Running totals for the last 60 seconds, so a flood of packets does not slow this down.
+        window, ports, allowed, best = deque(), Counter(), 0, (0, [], 0, None)
+        for t, e in items:
+            window.append((t, e))
+            ports[e["dst_port"]] += 1
+            allowed += e["action"] == "ALLOW"
+            while (t - window[0][0]).total_seconds() > 60:
+                old = window.popleft()[1]
+                allowed -= old["action"] == "ALLOW"
+                ports[old["dst_port"]] -= 1
+                if not ports[old["dst_port"]]:
+                    del ports[old["dst_port"]]
+            s, why, n = score(ports.keys(), len(window), allowed)
             if (s, n) > (best[0], best[2]):  # on a tie, keep the window with more ports
                 best = (s, why, n, t.isoformat())
         s, why, n, ts = best

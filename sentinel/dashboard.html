@@ -1,266 +1,355 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Digital Sentinel</title>
 <style>
-/* Colours follow a radar tube: a blue flash with an amber afterglow. Coral is kept for alerts only. */
-:root{color-scheme:dark;--night:#071824;--panel:#0d2434;--raise:#143349;--line:#22465e;--ink:#e3f0f6;--soft:#9dbccc;
- --amber:#c98a1b;--glow:#ffc861;--blue:#3d9bd1;--alert:#ff6f5b;--good:#6fcfa4;
+/* One continuous console divided by thin rules. Amber and blue are data only, coral is for alerts, ice is for controls. */
+:root{color-scheme:dark;--bg:#0a141d;--side:#0d1a25;--panel:#101f2c;--raise:#182c3c;--line:#20374a;--ink:#e8eff4;--soft:#98aebd;
+ --amber:#c98a1b;--glow:#f2bb57;--blue:#3d9bd1;--alert:#ff7663;--good:#68c99c;--ice:#a9d8f0;
  --din:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--night);color:var(--ink);font:15px/1.5 var(--body)}
-h1,h2,h3{font-family:var(--din);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
-h2{font-size:1.75rem}h3{font-size:1.15rem;margin-bottom:.6rem}
-p{margin:.35rem 0 .8rem;max-width:75ch}a{color:var(--glow)}
-button,input,select{font:inherit;color:var(--ink);border-radius:3px;border:1px solid var(--line);background:var(--night);padding:.45rem .75rem}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--din);font-weight:600;line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:1.3rem}h3{font-size:1.05rem}p{margin:.3rem 0 .7rem;max-width:78ch;color:var(--soft)}a{color:var(--ice)}
+button,input,select{font:inherit;color:var(--ink);border-radius:5px;border:1px solid var(--line);background:var(--bg);padding:.42rem .75rem}
 button{background:var(--raise);cursor:pointer}button:hover{border-color:var(--soft)}button:disabled{opacity:.5;cursor:wait}
-button.main{background:var(--glow);border-color:var(--glow);color:#1d1503;font-weight:600}
-:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
-input::placeholder{color:#7f9fb0}
-
-header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;padding:.55rem 1.25rem;background:var(--night);border-bottom:1px solid var(--line)}
-header h1{font-size:1.25rem}
-nav{display:flex;flex-wrap:wrap;gap:.15rem;flex:1}
-nav a{padding:.4rem .7rem;color:var(--soft);text-decoration:none;border-bottom:2px solid transparent}
-nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-color:var(--glow)}
-.tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-#clock{font:600 1.15rem var(--din);font-variant-numeric:tabular-nums}
+button.main{background:var(--ice);border-color:var(--ice);color:#07212f;font-weight:600}button.quiet{background:none;border-color:transparent;color:var(--soft)}button.quiet:hover{color:var(--ink);background:var(--raise)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}input::placeholder{color:#7b94a4}
 
 #gate{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:1rem}
-#gate canvas{position:absolute;inset:0;margin:auto;width:min(150vmin,1200px);height:min(150vmin,1200px);opacity:.55}
-#login{position:relative;width:min(23rem,100%);background:var(--panel);border:1px solid var(--line);padding:2rem;display:grid;gap:1rem}
-#login h1{font-size:2.3rem}#login label{display:grid;gap:.3rem;color:var(--soft)}#login p{margin:0}
+#gate canvas{position:absolute;inset:0;margin:auto;width:min(140vmin,1100px);height:min(140vmin,1100px);opacity:.45}
+#login{position:relative;width:min(23rem,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2rem;display:grid;gap:1rem}
+#login h1{font-size:1.9rem}#login label{display:grid;gap:.3rem;color:var(--soft)}#login p{margin:0}#login button{padding:.6rem}
 
-main{padding:1.25rem}
-#watch{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr) 25rem;grid-template-areas:"scope side" "time ports"}
-#scopebox{grid-area:scope;position:relative;min-height:26rem;height:calc(100vh - 21rem)}
-#scope{width:100%;height:100%;display:block;cursor:crosshair}
-#tip,#btip{position:absolute;pointer-events:none;background:var(--night);border:1px solid var(--soft);padding:.35rem .6rem;font-size:.85rem;white-space:nowrap;z-index:3}
-#key{position:absolute;left:0;bottom:0;color:var(--soft);font-size:.85rem;max-width:15rem}
-#key span{display:block}
-.dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.45rem;vertical-align:-.03rem;background:var(--soft)}
-.dot.allow{background:var(--amber)}.dot.drop{background:var(--blue)}.dot.ring{background:none;border:2px solid var(--alert)}
-#side{grid-area:side;display:flex;flex-direction:column;gap:1rem;min-height:0;height:calc(100vh - 21rem);min-height:26rem}
-#state{border-left:5px solid var(--good);padding:.1rem 0 .1rem 1rem}
-#state.warn{border-color:var(--glow)}#state.bad{border-color:var(--alert)}#state.off{border-color:var(--soft)}
-#state strong{display:block;font:600 2.6rem/1.05 var(--din)}#state p{margin:.35rem 0 0;color:var(--soft)}
-#detail{background:var(--panel);border:1px solid var(--line);padding:.9rem 1rem}
-#detail h3{overflow-wrap:anywhere;margin:0 0 .3rem}#detail p{margin:.15rem 0;color:var(--soft);font-size:.92rem}#detail div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
-#list{overflow:auto;flex:1;border-top:1px solid var(--line)}
-#list button{display:grid;grid-template-columns:auto 1fr auto;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.5rem .3rem;align-items:center}
-#list button:hover,#list button[aria-pressed=true]{background:var(--raise)}
-#list b{font-weight:500;overflow-wrap:anywhere}#list small{color:var(--soft);font-size:.85rem;padding-left:.6rem;font-variant-numeric:tabular-nums}
-#time{grid-area:time;position:relative}#ports{grid-area:ports}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}.head p{margin:0;color:var(--soft);font-size:.85rem}.head p span+span{margin-left:1rem}
-#hours{width:100%;height:9rem;display:block}#hours text{fill:var(--soft);font:12px var(--body)}
-#pbars{display:grid;grid-template-columns:auto 1fr auto;gap:.42rem .75rem;align-items:center;font-size:.92rem}
-#pbars i{display:block;height:.7rem;background:var(--soft);border-radius:0 4px 4px 0;min-width:3px}#pbars span:nth-child(3n){font-variant-numeric:tabular-nums;color:var(--soft)}
+#app{display:grid;grid-template-columns:13.5rem minmax(0,1fr);min-height:100vh}
+#menu{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--side);border-right:1px solid var(--line);padding:1.1rem .75rem}
+#brand{display:flex;align-items:center;gap:.6rem;font:600 1.12rem var(--din);padding:0 .5rem 1.25rem}#brand svg{width:1.6rem;height:1.6rem;flex:none}
+#menu nav{display:grid;gap:.15rem}
+#menu nav a{display:flex;align-items:center;gap:.7rem;padding:.52rem .6rem;border-radius:5px;color:var(--soft);text-decoration:none}
+#menu nav svg{width:1.1rem;height:1.1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#menu nav a:hover{color:var(--ink)}#menu nav a[aria-current]{background:var(--raise);color:var(--ink);font-weight:600}
+#count{margin-left:auto;min-width:1.35rem;text-align:center;border-radius:1rem;background:var(--alert);color:#2b0903;font-size:.78rem;font-weight:700;padding:0 .35rem}
+#foot{margin-top:auto;display:grid;gap:.5rem;padding:.9rem .6rem 0;border-top:1px solid var(--line);font-size:.85rem;color:var(--soft)}#foot button{justify-self:start;margin-left:-.75rem}
 
-.view{max-width:78rem;margin:auto;display:grid;gap:2.25rem}
-.view section{min-width:0}.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0}
-.tw{overflow:auto;max-height:34rem;border-top:1px solid var(--line)}
+#top{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.7rem 1.5rem;background:var(--bg);border-bottom:1px solid var(--line);min-height:4.1rem}
+#top div:first-child{flex:1;min-width:14rem}#top h1{font-size:1.35rem}#top p{margin:.1rem 0 0;font-size:.88rem}
+#find1 input{width:13rem}#clock{font:600 1rem var(--din);font-variant-numeric:tabular-nums;color:var(--soft)}
+
+#watch{display:grid;grid-template-columns:minmax(0,1fr) 25rem;grid-template-rows:auto minmax(25rem,1fr) auto;height:calc(100vh - 4.1rem);min-height:49rem}
+#watch>*{min-width:0;border-bottom:1px solid var(--line)}#watch>*:last-child,#time{border-bottom:0}
+#strip{grid-column:1/-1;display:grid;grid-template-columns:minmax(17rem,1.9fr) repeat(5,minmax(7rem,1fr));background:var(--panel)}
+#strip>*{padding:.95rem 1.25rem}#strip>*+*{border-left:1px solid var(--line)}
+#strip span{display:block;color:var(--soft);font-size:.85rem}#strip b{display:block;font:600 1.7rem/1.15 var(--din);font-variant-numeric:tabular-nums}#strip small{color:var(--soft);font-size:.8rem}
+#state{display:grid;grid-template-columns:auto 1fr;gap:0 .8rem;align-items:center;padding-left:1.5rem!important}
+#state::before{content:"";width:.9rem;height:.9rem;border-radius:50%;background:var(--good)}#state.warn::before{background:var(--glow);border-radius:0;transform:rotate(45deg) scale(.85)}#state.bad::before{background:var(--alert);border-radius:0}#state.off::before{background:none;border:3px solid var(--soft)}
+#state strong{font:600 1.5rem/1.15 var(--din)}#state p{grid-column:2;margin:.15rem 0 0;font-size:.88rem}
+#scopebox{position:relative;min-height:25rem}#scope,#face{position:absolute;inset:.9rem;width:calc(100% - 1.8rem);height:calc(100% - 1.8rem);display:block}#scope{cursor:crosshair}
+.beam{position:absolute;border-radius:50%;pointer-events:none;will-change:transform;background:conic-gradient(from 24deg,#78c8f000 0deg,#78c8f012 40deg,#78c8f038 66deg,#78c8f000 66.1deg)}.beam::after{content:"";position:absolute;left:50%;top:calc(50% - 1px);width:50%;height:2px;background:#a9dcf5}#ibeam{opacity:.45}
+@media(prefers-reduced-motion:reduce){.beam{display:none}}
+#tip,#btip{position:absolute;pointer-events:none;background:var(--raise);border:1px solid var(--soft);border-radius:4px;padding:.3rem .6rem;font-size:.84rem;white-space:nowrap;z-index:3}
+#key{position:absolute;left:1.5rem;bottom:1.1rem;color:var(--soft);font-size:.83rem;max-width:12.5rem;pointer-events:none}#key span{display:block}
+.dot{display:inline-block;width:.62rem;height:.62rem;border-radius:50%;margin-right:.5rem;vertical-align:-.02rem;background:var(--soft);flex:none}
+.dot.allow{background:var(--amber)}.dot.drop{background:var(--blue)}.dot.ring{background:none;border:2px solid var(--alert)}.dot.on{background:var(--good)}.dot.stop{background:var(--alert);border-radius:0}
+#rail{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#rail h3{padding:.95rem 1.25rem .55rem}#queue{max-height:45%;overflow:auto;border-bottom:1px solid var(--line);flex:none}#queue p{padding:0 1.25rem .9rem;margin:0}
+#queue button,#list button{display:grid;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:.6rem 1.25rem;align-items:center}
+#queue button{grid-template-columns:1fr auto;gap:.1rem .75rem}#queue b{font-weight:600}#queue [data-s]{justify-content:flex-start;min-width:4.9rem}#queue small,#list small{color:var(--soft);font-size:.84rem;font-variant-numeric:tabular-nums}
+#list{overflow:auto;flex:1}#list button{grid-template-columns:auto 1fr auto;padding-block:.45rem}#list b{font-weight:400;overflow-wrap:anywhere}#list small{padding-left:.6rem}#list p{padding:0 1.25rem}
+#queue button:hover,#list button:hover,#list button[aria-pressed=true]{background:var(--raise)}
+#detail{background:var(--raise);padding:1rem 1.25rem;border-bottom:1px solid var(--line)}#detail h3{padding:0;overflow-wrap:anywhere}#detail p{margin:.15rem 0;font-size:.9rem}#detail div{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.7rem}#detail button{background:var(--bg)}
+#time{position:relative;padding:.95rem 1.5rem 1rem}#ports{border-left:1px solid var(--line);padding:.95rem 1.25rem 1rem}#ports h3{margin-bottom:.7rem}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}.head p{margin:0;font-size:.84rem}.head p span+span{margin-left:1rem}
+#hours{width:100%;height:8rem;display:block;margin-top:.3rem}#hours text{fill:var(--soft);font:12px var(--body)}summary{cursor:pointer;color:var(--soft);font-size:.85rem}
+#pbars{display:grid;grid-template-columns:auto 1fr auto;gap:.34rem .75rem;align-items:center;font-size:.88rem}
+#pbars i{display:block;height:.55rem;background:var(--soft);border-radius:0 4px 4px 0;min-width:3px}#pbars span:nth-child(3n){font-variant-numeric:tabular-nums;color:var(--soft);text-align:right}
+
+.view{padding:0 1.5rem 3rem}
+.tabs{display:flex;flex-wrap:wrap;gap:.25rem;border-bottom:1px solid var(--line);margin:0 -1.5rem 1.5rem;padding:0 1.25rem;background:var(--side)}
+.tabs a{padding:.75rem .8rem .65rem;color:var(--soft);text-decoration:none;border-bottom:2px solid transparent}.tabs a:hover{color:var(--ink)}.tabs a[aria-current]{color:var(--ink);border-color:var(--ice)}
+.view section{min-width:0;max-width:88rem;padding-top:1.5rem}.tabs~section{padding-top:0}.view section+section{margin-top:2.25rem}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0 .9rem}
+.tw{overflow:auto;max-height:36rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{position:sticky;top:0;background:var(--night);color:var(--soft);font-weight:500}
-td,th{text-align:left;padding:.5rem .75rem .5rem 0;border-bottom:1px solid var(--line);vertical-align:top}
-[data-s]::before{content:"";display:inline-block;width:.6rem;height:.6rem;margin-right:.45rem;background:var(--soft)}
-[data-s=good]::before{background:var(--good);border-radius:50%}[data-s=mid]::before{background:var(--glow);transform:rotate(45deg) scale(.9)}[data-s=bad]::before{background:var(--alert)}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 Consolas,ui-monospace,monospace;background:var(--panel);border:1px solid var(--line);padding:1.25rem;max-height:40rem;overflow:auto}
+th{position:sticky;top:0;z-index:1;background:var(--raise);color:var(--soft);font-weight:600;font-size:.84rem;white-space:nowrap}
+td,th{text-align:left;padding:.55rem .9rem;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border-bottom:0}tr:hover td{background:#142635}td.none{color:var(--soft);padding:1.1rem .9rem}
+td button{padding:.28rem .65rem}
+[data-s]{display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap}[data-s]::before{content:"";width:.55rem;height:.55rem;background:var(--soft);flex:none}
+[data-s=good]::before{background:var(--good);border-radius:50%}[data-s=mid]::before{background:var(--glow);transform:rotate(45deg) scale(.9)}[data-s=bad]::before{background:var(--alert)}[data-s=none]::before{background:none;border:2px solid var(--soft);border-radius:50%}
 .hide input.addr{filter:blur(5px)}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.9rem 1.5rem;margin:1rem 0}.facts span{display:block;color:var(--soft);font-size:.88rem}.facts b{font-weight:500;overflow-wrap:anywhere}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem;margin:1rem 0}#dnets>div+div{margin-top:1.75rem}#dnets input{width:11rem;max-width:100%}
-@media(max-width:62rem){#watch{display:flex;flex-direction:column}#side{display:contents}#state{order:1}#scopebox{order:2;height:auto;min-height:0;display:flex;flex-direction:column}#scope{aspect-ratio:1;height:auto;max-height:80vh}#key{position:static;max-width:none;margin-top:.5rem}#detail{order:3}#list{order:4;flex:none;max-height:16rem}#time{order:5}#ports{order:6}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));border:1px solid var(--line);border-radius:6px;background:var(--panel);margin:1rem 0;padding:1rem;gap:1rem 1.5rem}.facts span{display:block;color:var(--soft);font-size:.85rem}.facts b{font-weight:600;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem;margin:1rem 0 1.5rem}.two h3,#prof>h3{margin-bottom:.6rem}#dnets>div+div{margin-top:1.75rem}#dnets input{width:11rem;max-width:100%}
+#cover{display:grid;grid-template-columns:auto 1fr;gap:.55rem 1.25rem;align-items:center;margin:1rem 0 1.25rem;max-width:60rem}#cover>div{display:flex;gap:3px}#cover i{flex:1;height:1.5rem;max-width:7.5rem;border-radius:3px;font:600 .74rem/1.5rem var(--body);text-align:center;font-style:normal;color:#06202d;cursor:help}
+#cover i[data-c=Supported]{background:var(--good)}#cover i[data-c=Partial]{background:var(--glow)}#cover i[data-c=Gap]{background:var(--alert)}#cover i[data-c="No evidence"]{background:none;border:1px solid var(--soft);color:var(--soft);line-height:1.38rem}
+#legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;color:var(--soft);font-size:.88rem;margin-bottom:1rem}
+
+.doc{max-width:78ch;line-height:1.6}.doc h2{font-size:1.45rem;margin:0 0 .6rem}.doc h3{margin:1.5rem 0 .4rem}.doc p{color:var(--ink)}.doc ul,.doc ol{margin:.3rem 0 .8rem;padding-left:1.3rem}.doc li{margin:.15rem 0}.doc table{margin:.4rem 0 1rem;border:1px solid var(--line);font-size:.92em}.doc th{position:static}.doc code{font:.92em Consolas,ui-monospace,monospace;background:var(--raise);padding:.05rem .3rem;border-radius:3px;overflow-wrap:anywhere}
+#ptext{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:1.5rem;margin:1rem 0}
+#report{position:fixed;inset:0 0 0 auto;z-index:9;width:min(50rem,100%);overflow:auto;background:var(--panel);border-left:1px solid var(--soft);box-shadow:-20px 0 60px #0009}
+#report .bar{position:sticky;top:0;display:flex;gap:.5rem;align-items:center;padding:.8rem 1.75rem;background:var(--panel);border-bottom:1px solid var(--line)}#report .bar button:last-child{margin-left:auto}#dl{border:1px solid var(--line);border-radius:5px;background:var(--raise);color:var(--ink);padding:.42rem .75rem;text-decoration:none}#rtext{padding:1.5rem 1.75rem 3rem}
+@media(max-width:75rem){#strip{grid-template-columns:repeat(5,1fr)}#strip #state{grid-column:1/-1;border-bottom:1px solid var(--line)}#strip #state+div{border-left:0}#watch{grid-template-columns:minmax(0,1fr) 21rem}#key{display:none}}
+@media(max-width:62rem){#app{grid-template-columns:minmax(0,1fr)}#menu{position:static;height:auto;padding:.6rem .75rem;border:0;border-bottom:1px solid var(--line)}#brand{padding-bottom:.5rem}#menu nav{display:flex;flex-wrap:wrap}#foot{display:flex;align-items:center;justify-content:space-between;margin:.5rem 0 0;padding-top:.4rem}#foot button{margin:0}#top{position:static}#watch{display:flex;flex-direction:column;height:auto;min-height:0}#scopebox{aspect-ratio:1;max-height:34rem;min-height:0}#rail,#ports{border-left:0}#list{max-height:18rem}}
+@media(max-width:40rem){#strip{grid-template-columns:1fr 1fr}#strip>*{border-left:0!important}}
+@media print{body.reading #menu,body.reading main,body.reading #top,body.reading .bar{display:none!important}body.reading #app{display:block}body.reading #report{position:static;width:auto;border:0;box-shadow:none;background:#fff}body.reading{background:#fff;color:#111;--ink:#111;--soft:#444;--line:#bbb;--raise:#eee;--panel:#fff}body.reading #rtext{padding:0}}
 </style>
 
-<div id="gate"><canvas id="idle" aria-hidden="true"></canvas>
+<div id="gate"><canvas id="idle" aria-hidden="true"></canvas><div id="ibeam" class="beam"></div>
 <form id="login"><h1>Digital Sentinel</h1><p id="lsum" role="status">Sign in to see what has contacted this laptop.</p>
 <label>Username <input id="user" autocomplete="username" required></label><label>Password <input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Sign in</button></form></div>
 
 <div id="app" hidden>
-<header><h1>Digital Sentinel</h1>
-<nav aria-label="Pages"><a href="#watch">Watch</a><a href="#incidents">Incidents</a><a href="#investigate">Investigate</a><a href="#defend">Defend</a><a href="#govern">Govern</a><a href="#events">Events</a></nav>
-<div class="tools"><button id="mask" aria-pressed="false">Hide private details</button><button id="full">Full screen</button><button id="out">Sign out</button><span id="clock"></span></div></header>
+<div id="menu"><div id="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#a9d8f0" stroke-width="2.4"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="6.5" opacity=".6"/><path d="M16 16 25 7"/><circle cx="16" cy="16" r="1.6" fill="#a9d8f0"/></svg>Digital Sentinel</div>
+<nav aria-label="Pages">
+<a href="#watch"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3"/><path d="m10 10 5-5"/></svg>Overview</a>
+<a href="#incidents"><svg viewBox="0 0 20 20"><path d="M10 3 18 16.5H2Z"/><path d="M10 8v4M10 14.2v.1"/></svg>Incidents<span id="count" hidden></span></a>
+<a href="#investigate"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>Investigate</a>
+<a href="#defend"><svg viewBox="0 0 20 20"><path d="M10 2.5 16.5 5v5c0 4-3 6.5-6.5 7.5C6.500 16.500 3.500 14 3.500 10V5Z"/></svg>Defend</a>
+<a href="#govern"><svg viewBox="0 0 20 20"><path d="M5 2.500h7l3.500 3.500v11.500H5Z"/><path d="m7.500 11 2 2 3.500-4"/></svg>Govern</a>
+<a href="#events"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h9"/></svg>Event log</a></nav>
+<div id="foot"><span id="live" role="status"></span><button id="out" class="quiet">Sign out</button></div></div>
+<div><div id="top"><div><h1 id="ttl"></h1><p id="sub"></p></div>
+<form id="find1" role="search"><input id="q" class="addr" placeholder="Look up an IP address" aria-label="Look up an IP address"></form>
+<button id="mask" aria-pressed="false">Hide private details</button><button id="full">Full screen</button><span id="clock"></span></div>
 <main>
 <div id="watch" data-view>
- <div id="scopebox"><canvas id="scope" role="img" aria-label="Radar view of addresses that contacted this laptop. The same addresses are listed beside it."></canvas><div id="tip" hidden></div>
-  <div id="key"><span><i class="dot allow"></i>Mostly allowed</span><span><i class="dot drop"></i>Mostly dropped</span><span><i class="dot ring"></i>Has an alert</span><span>Closer to the centre means more recent. Direction is not a location.</span></div></div>
- <div id="side"><div id="state" role="status"><strong id="sword">Loading</strong><p id="sum"></p></div>
-  <div id="detail" hidden></div><div id="list" aria-label="Addresses seen in 24 hours"></div></div>
- <div id="time"><div class="head"><h3>Incoming traffic, last 24 hours</h3><p><span><i class="dot allow"></i>Allowed</span><span><i class="dot drop"></i>Dropped</span></p></div><svg id="hours" role="img" aria-label="Incoming events per hour"></svg><div id="btip" hidden></div>
+ <div id="strip"><div id="state" role="status"><strong id="sword">Loading</strong><p id="sum"></p></div>
+  <div><span>Alerts to review</span><b id="f1">-</b><small>last 24 hours</small></div><div><span>Incoming events</span><b id="f2">-</b><small>last 24 hours</small></div>
+  <div><span>Dropped by firewall</span><b id="f3">-</b><small id="f3b"></small></div><div><span>Addresses seen</span><b id="f4">-</b><small id="f4b"></small></div><div><span>Active blocks</span><b id="f5">-</b><small>both directions</small></div></div>
+ <div id="scopebox"><canvas id="face" aria-hidden="true"></canvas><div id="beam" class="beam"></div><canvas id="scope" role="img" aria-label="Radar view of addresses that contacted this laptop. The same addresses are listed beside it."></canvas><div id="tip" hidden></div>
+  <div id="key"><span><i class="dot allow"></i>Mostly allowed</span><span><i class="dot drop"></i>Mostly dropped</span><span><i class="dot ring"></i>Has an alert</span><span>Nearer the centre is more recent. Direction is not a location.</span></div></div>
+ <div id="rail"><div id="detail" hidden></div><div id="queue"></div><h3>Recent contacts</h3><div id="list" aria-label="Addresses seen in 24 hours"></div></div>
+ <div id="time"><div class="head"><h3>Incoming traffic by hour</h3><p><span><i class="dot allow"></i>Allowed</span><span><i class="dot drop"></i>Dropped</span></p></div><svg id="hours" role="img" aria-label="Incoming events per hour"></svg><div id="btip" hidden></div>
   <details><summary>Show as a table</summary><div class="tw"><table id="ht"></table></div></details></div>
  <div id="ports"><h3>Most contacted ports</h3><div id="pbars"></div></div>
 </div>
 <div id="incidents" class="view" data-view hidden>
- <section><h2>Incidents, last 30 days</h2><p id="imsg" role="status"></p><div class="tw"><table id="i"></table></div>
-  <div id="report" hidden><div class="row"><a id="dl">Download this report</a><button id="rclose">Close</button></div><pre id="rtext"></pre></div></section>
- <section><h2>Alerts, last 24 hours</h2><p id="nmsg" role="status">New alerts also appear as Windows notifications.</p><div class="row"><button id="ntest">Send a test notification</button></div><div class="tw"><table id="a"></table></div></section>
- <section><h2>Break-in signs, last 7 days</h2><p id="gmsg" role="status"></p><div class="tw"><table id="g"></table></div></section>
- <section><h2>Failed Windows logons, last 24 hours</h2><p id="lmsg" role="status"></p><div class="tw"><table id="l"></table></div></section></div>
+ <section data-tab="Incidents"><h2>Incidents, last 30 days</h2><p id="imsg" role="status"></p><div class="tw"><table id="i"></table></div></section>
+ <section data-tab="Incidents"><h2>Alerts, last 24 hours</h2><p id="nmsg" role="status">New alerts also appear as Windows notifications.</p><div class="row"><button id="ntest">Send a test notification</button></div><div class="tw"><table id="a"></table></div></section>
+ <section data-tab="Break-in signs"><h2>Break-in signs, last 7 days</h2><p id="gmsg" role="status"></p><div class="tw"><table id="g"></table></div></section>
+ <section data-tab="Failed logons"><h2>Failed Windows logons, last 24 hours</h2><p id="lmsg" role="status"></p><div class="tw"><table id="l"></table></div></section></div>
 <div id="investigate" class="view" data-view hidden>
- <section><h2>Address profile</h2><p id="vmsg" role="status">Shows everything stored about one address. Nothing is sent anywhere.</p><form class="row" id="vform"><input id="vip" class="addr" placeholder="IP address" aria-label="IP address for the profile"><button>Open profile</button></form>
+ <section data-tab="Address profile"><h2>Address profile</h2><p id="vmsg" role="status">Shows everything stored about one address. Nothing is sent anywhere.</p><form class="row" id="vform"><input id="vip" class="addr" placeholder="IP address" aria-label="IP address for the profile"><button class="main">Open profile</button></form>
   <div id="prof" hidden><div class="facts" id="vfacts"></div><div class="row" id="vact"></div><div class="two"><div><h3>Ports it tried</h3><div class="tw"><table id="vports"></table></div></div><div><h3>Activity by day</h3><div class="tw"><table id="vdays"></table></div></div></div><h3>History</h3><div class="tw"><table id="vhist"></table></div></div></section>
- <section><h2>Devices on your network</h2><p id="dmsg" role="status"></p><div id="dnets"></div></section>
- <section><h2>Reputation</h2><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p><div class="row"><input id="rip" class="addr" placeholder="Public IP address" aria-label="Public IP address"><button id="rep">Check</button></div></section>
- <section><h2>Programs contacting the internet, last 24 hours</h2><p id="omsg" role="status"></p><div class="row"><button id="oauto" hidden></button></div><div class="tw"><table id="o"></table></div></section>
- <section><h2>Public exposure</h2><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p><button id="exp">Check my public IP</button></section>
- <section><h2>Your network</h2><p id="srv"></p><div class="tw"><table id="n"></table></div></section></div>
+ <section data-tab="Address profile"><h2>Reputation</h2><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p><div class="row"><input id="rip" class="addr" placeholder="Public IP address" aria-label="Public IP address"><button id="rep">Check</button></div></section>
+ <section data-tab="Devices"><h2>Devices on your network</h2><p id="dmsg" role="status"></p><div id="dnets"></div></section>
+ <section data-tab="Programs online"><h2>Programs contacting the internet, last 24 hours</h2><p id="omsg" role="status"></p><div class="row"><button id="oauto" hidden></button></div><div class="tw"><table id="o"></table></div></section>
+ <section data-tab="My exposure"><h2>Public exposure</h2><p id="xmsg" role="status">Sends your public IP to Shodan InternetDB.</p><button id="exp">Check my public IP</button></section>
+ <section data-tab="My exposure"><h2>Your network</h2><p id="srv"></p><div class="tw"><table id="n"></table></div></section></div>
 <div id="defend" class="view" data-view hidden>
- <section><h2>Blocked addresses</h2><p id="msg" role="status">Blocks are temporary and need the collector running.</p><div class="row"><input id="ip" class="addr" placeholder="IP address" aria-label="IP address"><select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select><button id="blk">Block</button></div><div class="tw"><table id="b"></table></div></section>
- <section><h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div class="tw"><table id="s"></table></div></section></div>
+ <section data-tab="Blocked addresses"><h2>Blocked addresses</h2><p id="msg" role="status">Blocks are temporary and need the collector running.</p><div class="row"><input id="ip" class="addr" placeholder="IP address" aria-label="IP address"><select id="min" aria-label="Duration"><option value="5">5 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select><button id="blk">Block</button></div><div class="tw"><table id="b"></table></div></section>
+ <section data-tab="Listening programs"><h2>Listening programs</h2><p id="smsg" role="status">"All networks" means reachable only if the firewall allows it.</p><div class="tw"><table id="s"></table></div></section></div>
 <div id="govern" class="view" data-view hidden>
- <section><h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><div class="row"><button id="cgo">Run assessment</button><a id="cdl" hidden>Download assessment</a></div><div class="tw"><table id="c"></table></div></section>
- <section><h2>Security policy</h2><p id="pmsg" role="status"></p><div class="row"><button id="pview">Read policy</button><button id="pok" class="main" hidden>I have read it and approve it</button></div><pre id="ptext" hidden></pre>
-  <div class="row"><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note"><button id="rdone">Record weekly review</button></div><div class="tw"><table id="r"></table></div></section>
- <section><h2>Backup and recovery</h2><p id="bmsg" role="status"></p><div class="row"><button id="bnow">Back up now</button><button id="btest">Test restore</button></div><div class="tw"><table id="bl"></table></div></section></div>
+ <section data-tab="Assessment"><h2>NIST CSF 2.0 self-assessment</h2><p id="cmsg" role="status">Selected outcomes for this laptop only. Not a certification.</p><div id="cover"></div><div id="legend" hidden><span data-s="good">Supported</span><span data-s="mid">Partial</span><span data-s="none">No evidence</span><span data-s="bad">Gap</span></div><div class="row"><button id="cgo">Run assessment</button><a id="cdl" hidden>Download assessment</a></div><div class="tw" style="max-height:none"><table id="c"></table></div></section>
+ <section data-tab="Security policy"><h2>Security policy</h2><p id="pmsg" role="status"></p><div class="row"><button id="pview">Read policy</button><button id="pok" class="main" hidden>I have read it and approve it</button></div><div id="ptext" class="doc" hidden></div></section>
+ <section data-tab="Security policy"><h2>Weekly reviews</h2><div class="row"><input id="rnote" maxlength="300" placeholder="Review note (optional)" aria-label="Review note" size="36"><button id="rdone">Record weekly review</button></div><div class="tw"><table id="r"></table></div></section>
+ <section data-tab="Backup and recovery"><h2>Backup and recovery</h2><p id="bmsg" role="status"></p><div class="row"><button id="bnow" class="main">Back up now</button><button id="btest">Test restore</button></div><div class="tw"><table id="bl"></table></div></section></div>
 <div id="events" class="view" data-view hidden>
- <section><h2>Latest 100 incoming events</h2><div class="row"><input id="find" class="addr" placeholder="Filter by address, port or action" aria-label="Filter events" size="32"></div><div class="tw" style="max-height:none"><table id="e"></table></div></section></div>
+ <section><div class="row"><input id="find" class="addr" placeholder="Filter by address, port or action" aria-label="Filter events" size="34"></div><div class="tw" style="max-height:none;overflow:visible"><table id="e"></table></div></section></div>
 </main></div>
+<aside id="report" role="dialog" aria-label="Incident report" tabindex="-1" hidden><div class="bar"><a id="dl">Download</a><button id="rprint">Print or save as PDF</button><button id="rclose">Close</button></div><div id="rtext" class="doc"></div></aside>
+</div>
 
 <script>
 const $=id=>document.getElementById(id),H=()=>({"X-Sentinel":"1","Content-Type":"application/json"}),make=(t,p={})=>Object.assign(document.createElement(t),p);
 let signedIn=false,hide=false,data=null,picked=null;
 /* Hiding is for screenshots: it changes what is displayed, not what is stored or downloaded. */
-const names=v=>{for(const n of data?.names||[])v=v.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"),"[name]");return v};
+let nameKey="",nameRe=null;
+const names=v=>{const k=(data?.names||[]).join("\n");if(k!=nameKey){nameKey=k;nameRe=k?new RegExp(data.names.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"gi"):null}return nameRe?v.replace(nameRe,"[name]"):v};
 const M=v=>!hide||v==null?v:names(String(v)).replace(/\b([0-9a-f]{2}-){5}[0-9a-f]{2}\b/gi,"[hardware address]").replace(/\b(\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}\b/g,"$1.x.x").replace(/\b[0-9a-f]{1,4}:(?:[0-9a-f]{0,4}:){2,}[0-9a-f]{0,4}|\b[0-9a-f]{1,4}::[0-9a-f:]*/gi,m=>m.split(":")[0]+":x").replace(/(\\Users\\)[^\\]+/g,"$1x");
 const say=(id,t)=>{$(id).textContent=M(t)},at=t=>t?new Date(t*1000).toLocaleString():"never";
-const TONE={New:"bad",Known:"good",Critical:"bad",High:"bad",Gap:"bad",Failed:"bad",Medium:"mid",Partial:"mid",Supported:"good",OK:"good",active:"good"};
-function table(id,head,rows){const el=$(id);el.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el.insertRow();r.forEach(v=>{const c=make(i?"td":"th",{textContent:M(v??"-")});if(i&&TONE[v]){const s=make("span",{textContent:v});s.dataset.s=TONE[v];c.replaceChildren(s)}tr.append(c)})})}
-async function get(path,opt={}){const r=await fetch(path,{headers:H(),...opt});if(r.status==401&&signedIn){signed(false);say("lsum","Your session ended. Sign in again.")}return r}
+const TONE={New:"bad",Known:"good","No evidence":"none",Normal:"none",Critical:"bad",High:"bad",Gap:"bad",Failed:"bad",Medium:"mid",Partial:"mid",Supported:"good",OK:"good",active:"good"};
+/* Refreshing keeps the elements that are already on screen. A button that is replaced between pressing and releasing the mouse loses the click. */
+function keep(el,items,id,build,update){const old=new Map([...el.children].map(x=>[x._id,x])),seen=new Map(),want=items.map(x=>{const k=id(x),n=seen.get(k)||0;seen.set(k,n+1);return k+"#"+n}),now=new Set(want);
+ old.forEach((x,k)=>{if(!now.has(k))x.remove()});let at=el.firstElementChild;
+ items.forEach((x,i)=>{let c=old.get(want[i]);if(!c){c=build(x);c._id=want[i]}update(c,x);if(c==at)at=at.nextElementSibling;else el.insertBefore(c,at)})}
+const text=(el,t)=>{if(el.textContent!==String(t))el.textContent=t};
+/* A cell is text, or {k,el}: el() builds its contents, again only when k changes. ids names each row, so that changing text does not replace the row. */
+function table(id,head,rows,ids){const el=$(id);if(!el.tHead){const r=el.createTHead().insertRow();head.forEach(h=>r.append(make("th",{textContent:h})));el.createTBody()}
+ const show=rows.map((r,i)=>({id:ids?ids[i]:null,cells:r.map(v=>v?.el?v:M(v??"-")),raw:r}));if(!rows.length)show.push({id:"empty"});
+ keep(el.tBodies[0],show,x=>x.id??JSON.stringify(x.cells),x=>{const tr=make("tr");if(!x.cells){const c=tr.insertCell();c.colSpan=head.length;c.className="none";c.textContent="Nothing to show."}else x.cells.forEach(()=>tr.insertCell());return tr},
+ (tr,x)=>x.cells?.forEach((v,j)=>{const c=tr.cells[j],k=v.el?"el"+v.k:v;if(c._k===k)return;c._k=k;if(v.el)c.replaceChildren(v.el());else if(TONE[x.raw[j]]&&head[j]!="Confidence"){const t=make("span",{textContent:v});t.dataset.s=TONE[x.raw[j]];c.replaceChildren(t)}else c.textContent=v}))}
+const btn=(t,f)=>{const b=make("button",{textContent:t});b.onclick=f;return b};
+/* Disables a button while its work runs, so that a second click cannot start it twice. */
+async function busy(b,work){if(b.disabled)return;b.disabled=true;try{return await work()}finally{b.disabled=false}}
+/* Shows Markdown reports as a document. Text is only ever added as text, never as HTML. */
+function doc(id,text){const el=$(id),out=[];let list=null,tab=null;const put=(t,s)=>{const e=make(t);M(s).split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(x=>e.append(/^\*\*/.test(x)?make("b",{textContent:x.slice(2,-2)}):/^`/.test(x)?make("code",{textContent:x.slice(1,-1)}):x));return e};
+ for(const line of String(text).split(/\r?\n/)){const h=line.match(/^(#+) (.*)/),li=line.match(/^(- |\d+\. )(.*)/);
+  if(line.startsWith("|")){if(/^\|[-|: ]+\|$/.test(line))continue;if(!tab){tab=make("table");out.push(tab)}const tr=tab.insertRow(),first=tab.rows.length==1;line.slice(1,-1).split("|").forEach(x=>tr.append(put(first?"th":"td",x.trim())));continue}tab=null;
+  if(li){const t=li[1]=="- "?"UL":"OL";if(list?.tagName!=t){list=make(t);out.push(list)}list.append(put("li",li[2]));continue}list=null;
+  if(h)out.push(put(h[1].length==1?"h2":"h3",h[2]));else if(line.trim())out.push(put("p",line.replace(/^_(.*)_$/,"$1")))}
+ el.replaceChildren(...out)}
+/* New data is not drawn while a mouse button is down. */
+let pressed=null,release=null;const let_go=()=>{const r=release;pressed=release=null;if(r)setTimeout(r)};
+addEventListener("pointerdown",()=>{if(!pressed){pressed=new Promise(r=>release=r);setTimeout(let_go,1500)}},true);for(const n of["pointerup","pointercancel","blur"])addEventListener(n,let_go,true);
+async function get(path,opt={}){let r;try{const a=await fetch(path,{headers:H(),...opt});r=new Response(await a.text(),{status:a.status})}catch{r=new Response('{"detail":"The server is not answering."}',{status:503})}
+ await pressed;if(r.status==401&&signedIn){signed(false);say("lsum","Your session ended. Sign in again.")}return r}
+/* One request at a time for each panel. A call that arrives while one is running makes it run once more, so the last result is never old. */
+const once=f=>{let run=null,again=false;const g=()=>{if(run){again=true;return run}run=(async()=>{try{do{again=false;await f()}while(again)}finally{run=null}})();return run};g.poll=()=>run||g();return g};
 
 /* ---------- Pages ---------- */
-const pages=[...document.querySelectorAll("[data-view]")].map(v=>v.id);
-function route(){const p=pages.includes(location.hash.slice(1))?location.hash.slice(1):"watch";pages.forEach(x=>$(x).hidden=x!=p);document.querySelectorAll("nav a").forEach(a=>a.hash=="#"+p?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0);if(p=="watch"&&data)draw()}
+const pages=[...document.querySelectorAll("[data-view]")].map(v=>v.id),slug=t=>t.toLowerCase().replaceAll(" ","-");
+const TITLES={watch:["Overview","What has contacted this laptop in the last 24 hours"],incidents:["Incidents","Alerts, sign-ins and system changes to review"],investigate:["Investigate","Look into addresses, devices and programs"],defend:["Defend","Block addresses and close unneeded services"],govern:["Govern","Assessment, policy, reviews and recovery"],events:["Event log","The latest 100 incoming firewall events"]};
+pages.forEach(p=>{const names=[...new Set([...$(p).querySelectorAll("[data-tab]")].map(x=>x.dataset.tab))];if(names.length){const n=make("nav",{className:"tabs"});n.setAttribute("aria-label",TITLES[p][0]+" sections");names.forEach(t=>n.append(make("a",{href:`#${p}/${slug(t)}`,textContent:t})));$(p).prepend(n)}});
+function route(){let[p,t]=location.hash.slice(1).split("/");if(!pages.includes(p))p="watch";pages.forEach(x=>$(x).hidden=x!=p);const mark=(a,on)=>on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
+ document.querySelectorAll("#menu nav a").forEach(a=>mark(a,a.hash=="#"+p));const tabs=[...$(p).querySelectorAll(".tabs a")];if(tabs.length){const now=tabs.find(a=>a.hash==`#${p}/${t}`)||tabs[0];tabs.forEach(a=>mark(a,a==now));$(p).querySelectorAll("[data-tab]").forEach(x=>x.hidden=x.dataset.tab!=now.textContent)}
+ [$("ttl").textContent,$("sub").textContent]=TITLES[p];document.title=TITLES[p][0]+" - Digital Sentinel";scrollTo(0,0);if(data){if(p=="watch"){scope();hours();contacts()}if(p=="events")events()}refresh()}
 addEventListener("hashchange",route);
 
 /* ---------- Scope: every blip is an address from the firewall log ---------- */
 const calm=matchMedia("(prefers-reduced-motion: reduce)");
 const RINGS=[[300,"5 min"],[3600,"1 h"],[21600,"6 h"],[86400,"24 h"]],reach=age=>.1+.9*Math.min(1,Math.log1p(Math.max(0,age)/300)/Math.log1p(288));
 function bearing(c){let h=2166136261;for(const ch of c.ip)h=Math.imul(h^ch.charCodeAt(0),16777619);const f=((h>>>0)%1000)/999;return (c.scope=="public"?0:Math.PI)+(f-.5)*2.6}
-let blips=[],hot=null,angle=0,lastFrame=0;
+let labels=[],blips=[],lastFrame=0;
 function sized(cv){const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!=Math.round(w*d)||cv.height!=Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
-function face(g,x,y,R,labels){const bg=g.createRadialGradient(x,y,0,x,y,R);bg.addColorStop(0,"#17425c");bg.addColorStop(.55,"#0f2c40");bg.addColorStop(1,"#0a1f2e");g.fillStyle=bg;g.beginPath();g.arc(x,y,R,0,7);g.fill();
+function face(g,x,y,R,labels){const bg=g.createRadialGradient(x,y,0,x,y,R);bg.addColorStop(0,"#173a50");bg.addColorStop(.6,"#10283a");bg.addColorStop(1,"#0d1f2d");g.fillStyle=bg;g.beginPath();g.arc(x,y,R,0,7);g.fill();
  g.lineWidth=1;g.strokeStyle="#2c5a77";RINGS.forEach(([s])=>{g.beginPath();g.arc(x,y,R*reach(s),0,7);g.stroke()});
  for(let i=0;i<72;i++){const a=i*Math.PI/36,l=i%6?5:11;g.beginPath();g.moveTo(x+Math.cos(a)*R,y+Math.sin(a)*R);g.lineTo(x+Math.cos(a)*(R-l),y+Math.sin(a)*(R-l));g.stroke()}
  g.beginPath();g.moveTo(x,y-R);g.lineTo(x,y+R);g.stroke();
  if(labels){g.fillStyle="#9dbccc";g.font="13px 'Segoe UI',sans-serif";g.textAlign="left";RINGS.forEach(([s,t],i)=>g.fillText(t,x+6,y-R*reach(s)+(i==3?18:-5)));g.font="600 17px Bahnschrift,'Segoe UI',sans-serif";g.textAlign="right";g.fillText("Local network",x-14,y+R-34);g.textAlign="left";g.fillText("Internet",x+14,y+R-34)}}
-function sweep(g,x,y,R){const tail=1.15,c=g.createConicGradient(angle-tail,x,y),f=tail/(2*Math.PI);c.addColorStop(0,"rgba(120,200,240,0)");c.addColorStop(f*.6,"rgba(120,200,240,.07)");c.addColorStop(f,"rgba(120,200,240,.32)");c.addColorStop(Math.min(1,f+.0005),"rgba(120,200,240,0)");g.fillStyle=c;g.beginPath();g.arc(x,y,R,0,7);g.fill();g.strokeStyle="#a9dcf5";g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(angle)*R,y+Math.sin(angle)*R);g.stroke()}
-function draw(){const cv=$("scope");if(!cv.clientWidth||!data)return;const[g,w,h]=sized(cv),R=Math.min(w,h)/2-6,x=w/2,y=h/2,now=Date.now()/1000;face(g,x,y,R,true);if(!calm.matches)sweep(g,x,y,R);
- const flagged=new Map(data.alerts.map(a=>[a.src_ip,a]));blips=[];
+/* Three layers: a still background, a beam that the graphics card turns, and the dots. Only the dots are redrawn. */
+const TURN=12566,beams=["beam","ibeam"].map(id=>$(id).animate([{transform:"rotate(0deg)"},{transform:"rotate(360deg)"}],{duration:TURN,iterations:Infinity}));
+const heading=()=>((beams[0].currentTime||0)%TURN)/TURN*2*Math.PI;
+function back(cv,beam,pad,labels){if(!cv.clientWidth)return;const[g,w,h]=sized(cv),R=Math.min(w,h)/2-pad;face(g,w/2,h/2,R,labels);Object.assign(beam.style,{width:2*R+"px",height:2*R+"px",left:cv.offsetLeft+w/2-R+"px",top:cv.offsetTop+h/2-R+"px"})}
+function scope(){back($("face"),$("beam"),6,true);draw()}
+const halo=c=>{const k=make("canvas",{width:64,height:64}),g=k.getContext("2d"),f=g.createRadialGradient(32,32,0,32,32,32);f.addColorStop(0,`rgba(${c},.75)`);f.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=f;g.fillRect(0,0,64,64);return k},HALO=[halo("255,200,97"),halo("120,205,250")];
+function draw(){const cv=$("scope");if(!cv.clientWidth||!data)return;const[g,w,h]=sized(cv),R=Math.min(w,h)/2-6,x=w/2,y=h/2,now=Date.now()/1000,angle=heading();
+ const flagged=new Map(data.alerts.map(a=>[a.src_ip,a]));labels=[];blips=[];
  [...data.contacts].reverse().forEach(c=>{const a=bearing(c),r=R*reach(now-Date.parse(c.last)/1000),bx=x+Math.cos(a)*r,by=y+Math.sin(a)*r,al=flagged.get(c.ip),size=4+Math.min(9,Math.log2(1+c.events));
   const behind=((angle-a)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),glow=calm.matches?.6:Math.exp(-behind*.75);
-  g.globalAlpha=.55+.45*glow;const col=c.dropped*2>c.events?"61,155,209":"201,138,27",halo=g.createRadialGradient(bx,by,0,bx,by,size*3.2);halo.addColorStop(0,`rgba(${c.dropped*2>c.events?"120,205,250":"255,200,97"},${.75*glow})`);halo.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=halo;g.beginPath();g.arc(bx,by,size*3.2,0,7);g.fill();
-  g.fillStyle=`rgb(${col})`;g.beginPath();g.arc(bx,by,size,0,7);g.fill();g.strokeStyle="#0a1f2e";g.lineWidth=2;g.stroke();g.globalAlpha=1;
+  g.globalAlpha=.55+.45*glow;const drop=c.dropped*2>c.events,q=size*3.2;g.globalAlpha*=glow;g.drawImage(HALO[+drop],bx-q,by-q,2*q,2*q);g.globalAlpha=.55+.45*glow;
+  g.fillStyle=drop?"#3d9bd1":"#c98a1b";g.beginPath();g.arc(bx,by,size,0,7);g.fill();g.strokeStyle="#0a1f2e";g.lineWidth=2;g.stroke();g.globalAlpha=1;
   if(al){g.strokeStyle="#ff6f5b";g.lineWidth=2.5;g.beginPath();g.arc(bx,by,size+6,0,7);g.stroke()}
   if(picked==c.ip){g.strokeStyle="#e3f0f6";g.lineWidth=1.5;g.strokeRect(bx-size-11,by-size-11,2*size+22,2*size+22)}
-  if(al||picked==c.ip){g.fillStyle="#e3f0f6";g.font="600 14px Bahnschrift,'Segoe UI',sans-serif";const right=bx<x+R*.45;g.textAlign=right?"left":"right";g.fillText(M(c.ip)+(al?`, ${al.severity}`:""),bx+(right?1:-1)*(size+16),by+5)}
+  if(al||picked==c.ip)labels.push([M(c.ip)+(al?`, ${al.severity}`:""),bx<x?-1:1,bx,by,size]);
   blips.push({c,bx,by,size})});
+ /* Labels point away from the centre, where dots are closest together, and sit above every dot. */
+ g.font="600 14px Bahnschrift,'Segoe UI',sans-serif";g.lineJoin="round";labels.forEach(([t,d,bx,by,size])=>{const tw=g.measureText(t).width,lx=bx+d*(size+13);if(lx+d*tw<4||lx+d*tw>w-4)d=-d;g.textAlign=d>0?"left":"right";g.lineWidth=5;g.strokeStyle="#0d1f2dd9";g.strokeText(t,bx+d*(size+13),by+5);g.fillStyle="#e8eff4";g.fillText(t,bx+d*(size+13),by+5)});
  const self=flagged.get("this laptop");g.fillStyle="#e3f0f6";g.beginPath();g.arc(x,y,5,0,7);g.fill();if(self){g.strokeStyle="#ff6f5b";g.lineWidth=2.5;g.beginPath();g.arc(x,y,12,0,7);g.stroke()}}
-function idle(){const cv=$("idle"),[g,w,h]=sized(cv),R=Math.min(w,h)/2-4;face(g,w/2,h/2,R,false);if(!calm.matches)sweep(g,w/2,h/2,R)}
-function frame(t){requestAnimationFrame(frame);if(document.hidden||t-lastFrame<33)return;const dt=Math.min(100,t-lastFrame)/1000;lastFrame=t;if(calm.matches&&t%1000>40)return;angle=(angle+dt*.7)%(2*Math.PI);if(!signedIn)idle();else if(!$("watch").hidden)draw()}
+
+function frame(t){requestAnimationFrame(frame);if(document.hidden||!signedIn||$("watch").hidden||t-lastFrame<(calm.matches?1000:95))return;lastFrame=t;draw()}
 requestAnimationFrame(frame);
+new ResizeObserver(()=>{if(signedIn&&data&&!$("watch").hidden){scope();hours()}}).observe($("scopebox"));new ResizeObserver(()=>back($("idle"),$("ibeam"),4,false)).observe($("idle"));
 const near=e=>{const b=$("scope").getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;let best=null,d=22;blips.forEach(p=>{const q=Math.hypot(p.bx-mx,p.by-my)-p.size;if(q<d){d=q;best=p}});return best};
 $("scope").onmousemove=e=>{const p=near(e),t=$("tip");t.hidden=!p;$("scope").style.cursor=p?"pointer":"crosshair";if(p){t.textContent=`${M(p.c.ip)}: ${p.c.events} events, ${p.c.dropped} dropped`;const W=$("scopebox").clientWidth;t.style.left=Math.min(p.bx+18,W-t.offsetWidth-4)+"px";t.style.top=Math.max(0,p.by-36)+"px"}};
 $("scope").onmouseleave=()=>{$("tip").hidden=true};$("scope").onclick=e=>{const p=near(e);pick(p?p.c.ip:null)};
 
 const ago=ts=>{const s=(Date.now()-Date.parse(ts))/1000;return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":Math.floor(s/3600)+" h ago"};
 function pick(ip){picked=ip;details();contacts();draw()}
-function details(){const c=data?.contacts.find(x=>x.ip==picked),el=$("detail");el.hidden=!c;if(!c)return;const al=data.alerts.find(a=>a.src_ip==c.ip),row=make("div"),add=(t,f)=>{const b=make("button",{textContent:t});b.onclick=f;row.append(b)};
- if(al)add("View report",()=>{location.hash="incidents";openReport(al.src_ip,al.kind)});
- add("Full profile",()=>{location.hash="investigate";openProfile(c.ip)});
- if(c.scope=="public")add("Check reputation",()=>{location.hash="investigate";$("rip").value=c.ip;$("rep").click()});
- add("Block...",()=>{location.hash="defend";$("ip").value=c.ip;reset();$("blk").focus()});add("Close",()=>pick(null));
- const p=t=>make("p",{textContent:t});el.replaceChildren(make("h3",{textContent:M(c.ip)}),p(`${c.scope[0].toUpperCase()+c.scope.slice(1)} address, last seen ${ago(c.last)}`),p(`${c.events} events, ${c.dropped} dropped`),p(c.ports.length?"Ports: "+c.ports.join(", "):"No ports (for example ping or multicast)"),...(al?[p(`${al.severity} alert: ${al.why.join("; ")}`)]:[]),row)}
-let listKey="";
-function contacts(){const el=$("list"),flagged=new Set(data.alerts.map(a=>a.src_ip)),rows=[...data.contacts].sort((a,b)=>flagged.has(b.ip)-flagged.has(a.ip)),key=JSON.stringify([rows.map(c=>[c.ip,c.events,ago(c.last)]),picked,hide,data.alerts.map(a=>[a.kind,a.src_ip,ago(a.time)])]);if(key==listKey)return;listKey=key;
- const focus=el.contains(document.activeElement)?document.activeElement.dataset.ip:null,top=el.scrollTop;
- el.replaceChildren(...rows.map(c=>{const b=make("button");b.dataset.ip=c.ip;b.setAttribute("aria-pressed",picked==c.ip);const d=make("i",{className:"dot "+(flagged.has(c.ip)?"ring":c.dropped*2>c.events?"drop":"allow")});b.append(d,make("b",{textContent:M(c.ip)}),make("small",{textContent:ago(c.last)}));b.onclick=()=>pick(picked==c.ip?null:c.ip);return b}));
-  const shown=new Set(data.contacts.map(c=>c.ip));el.prepend(...data.alerts.filter(a=>!shown.has(a.src_ip)).map(a=>{const b=make("button");b.dataset.ip=a.kind+a.src_ip;b.append(make("i",{className:"dot ring"}),make("b",{textContent:M(a.kind+": "+a.src_ip)}),make("small",{textContent:ago(a.time)}));b.onclick=()=>{location.hash="incidents";openReport(a.src_ip,a.kind)};return b}));
- if(!rows.length)el.append(make("p",{textContent:"No other device has contacted this laptop in 24 hours."}));
- el.scrollTop=top;if(focus)[...el.children].find(b=>b.dataset.ip==focus)?.focus({preventScroll:true})}
+function details(){const c=data?.contacts.find(x=>x.ip==picked),el=$("detail");el.hidden=!c;if(!c){el.replaceChildren();el._key="";return}const al=data.alerts.find(a=>a.src_ip==c.ip),key=[c.ip,c.scope,al?.kind].join();
+ if(el._key!=key){el._key=key;const ip=c.ip,row=make("div");if(al)row.append(btn("View report",()=>openReport(al.src_ip,al.kind)));
+  row.append(btn("Full profile",()=>{location.hash="investigate";openProfile(ip)}));if(c.scope=="public")row.append(btn("Check reputation",()=>{location.hash="investigate";$("rip").value=ip;$("rep").click()}));
+  row.append(btn("Block...",()=>toBlock(ip)),btn("Close",()=>pick(null)));el.replaceChildren(make("h3"),make("p"),make("p"),make("p"),make("p"),row)}
+ const[h,a,b,p,w]=el.children;text(h,M(c.ip));text(a,`${c.scope[0].toUpperCase()+c.scope.slice(1)} address, last seen ${ago(c.last)}`);text(b,`${c.events} events, ${c.dropped} dropped`);text(p,c.ports.length?"Ports: "+c.ports.join(", "):"No ports (for example ping or multicast)");w.hidden=!al;text(w,al?M(`${al.severity} alert: ${al.why.join("; ")}`):"")}
+const toBlock=ip=>{location.hash="defend";$("ip").value=ip;reset();setTimeout(()=>$("blk").focus())};
+/* The list is ordered by time, so it would move under the mouse. Its order waits while the mouse is being used over it. */
+let moved=0;$("list").onpointermove=()=>{moved=Date.now()};$("list").onpointerleave=()=>{if(moved){moved=0;if(data)contacts()}};
+function contacts(){const el=$("list"),flagged=new Set(data.alerts.map(a=>a.src_ip));let rows=data.contacts;
+ if(Date.now()-moved<8000&&el.children.length){const by=new Map(rows.map(c=>[c.ip,c]));rows=[...el.children].map(b=>by.get(b.dataset.ip)).filter(Boolean)}
+ const top=el.scrollTop;keep(el,rows.length?rows:[{}],c=>c.ip||"",c=>{if(!c.ip)return make("p",{textContent:"No other device has contacted this laptop in 24 hours."});const b=btn("",()=>pick(picked==c.ip?null:c.ip));b.dataset.ip=c.ip;b.append(make("i"),make("b"),make("small"));return b},
+  (b,c)=>{if(!c.ip)return;const[d,n,t]=b.children,k="dot "+(flagged.has(c.ip)?"ring":c.dropped*2>c.events?"drop":"allow");if(d.className!=k)d.className=k;text(n,M(c.ip));text(t,ago(c.last));const on=String(picked==c.ip);if(b.getAttribute("aria-pressed")!=on)b.setAttribute("aria-pressed",on)});el.scrollTop=top}
+
+function queue(){const el=$("queue");if(!el.firstChild)el.append(make("h3",{textContent:"Needs review"}),make("div"));
+ keep(el.lastChild,data.alerts.length?data.alerts:[{}],a=>[a.kind,a.src_ip].join(),a=>{if(!a.kind)return make("p",{textContent:"No alerts in the last 24 hours."});const b=btn("",()=>openReport(a.src_ip,a.kind));b.append(make("b",{textContent:a.kind}),make("span"),make("small"),make("small"));return b},
+  (b,a)=>{if(!a.kind)return;const[,v,src,t]=b.children;text(v,a.severity);v.dataset.s=TONE[a.severity];text(src,M(a.src_ip));text(t,ago(a.time))})}
 
 /* ---------- Charts ---------- */
 const NAMES={53:"DNS",67:"DHCP",68:"DHCP",80:"Web",123:"Time",135:"Windows RPC",137:"NetBIOS",138:"NetBIOS",139:"NetBIOS",443:"Secure web",445:"File sharing",902:"VMware",912:"VMware",1900:"Device discovery",3389:"Remote Desktop",5353:"Local names",5355:"Local names"};
-function hours(){const s=$("hours"),W=s.clientWidth||600,HT=s.clientHeight||144,B=HT-20,max=Math.max(1,...data.hours.map(h=>h.allow+h.drop)),step=(W-42)/24,bw=Math.min(24,step-3),ns="http://www.w3.org/2000/svg";s.setAttribute("viewBox",`0 0 ${W} ${HT}`);s.replaceChildren();
+let hourKey="";
+function hours(){const s=$("hours"),W=s.clientWidth||600,HT=s.clientHeight||144,key=JSON.stringify([W,HT,data.hours.map(h=>[h.t.slice(0,16),h.allow,h.drop]),data.ports]);if(key==hourKey)return;hourKey=key;const B=HT-20,max=Math.max(1,...data.hours.map(h=>h.allow+h.drop)),step=(W-42)/24,bw=Math.min(24,step-3),ns="http://www.w3.org/2000/svg";s.setAttribute("viewBox",`0 0 ${W} ${HT}`);s.replaceChildren();
  const add=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;s.append(e);return e},scale=v=>v/max*(B-12);
- add("line",{x1:38,x2:W,y1:B,y2:B,stroke:"#22465e"});add("line",{x1:38,x2:W,y1:B-scale(max),y2:B-scale(max),stroke:"#22465e"});add("text",{x:32,y:B-scale(max)+4,"text-anchor":"end"},max);add("text",{x:32,y:B+4,"text-anchor":"end"},0);
+ add("line",{x1:38,x2:W,y1:B,y2:B,stroke:"#20374a"});add("line",{x1:38,x2:W,y1:B-scale(max),y2:B-scale(max),stroke:"#20374a"});add("text",{x:32,y:B-scale(max)+4,"text-anchor":"end"},max);add("text",{x:32,y:B+4,"text-anchor":"end"},0);
  const cap=(x,y,h,w,c)=>{if(h>0){const r=Math.min(4,h,w/2);add("path",{d:`M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`,fill:c})}};
  data.hours.forEach((h,i)=>{const x=40+i*step,d=scale(h.drop),a=scale(h.allow),gap=d&&a?2:0;if(d&&a){add("rect",{x,y:B-d,width:bw,height:d,fill:"#3d9bd1"});cap(x,B-d-gap-Math.max(1,a-gap),Math.max(1,a-gap),bw,"#c98a1b")}else cap(x,B-(d||a),d||a,bw,d?"#3d9bd1":"#c98a1b");
   const t=new Date(h.t);if(i%4==0)add("text",{x,y:HT-3},t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));
   const hit=add("rect",{x:x-1,y:0,width:step,height:B,fill:"transparent"});hit.onmouseenter=()=>{const b=$("btip");b.hidden=false;b.textContent=`From ${t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}: ${h.allow} allowed, ${h.drop} dropped`;b.style.top="1.6rem";b.style.left=Math.min(x,W-b.offsetWidth-4)+"px"};hit.onmouseleave=()=>{$("btip").hidden=true}});
  table("ht",["Hour from","Allowed","Dropped"],data.hours.map(h=>[new Date(h.t).toLocaleString(),h.allow,h.drop]));
  const top=Math.max(1,...data.ports.map(p=>p.count));$("pbars").replaceChildren(...data.ports.flatMap(p=>{const i=make("i");i.style.width=p.count/top*100+"%";return[make("span",{textContent:`${p.port} ${NAMES[p.port]||p.protocol}`}),i,make("span",{textContent:p.count})]}));if(!data.ports.length)$("pbars").textContent="No port traffic yet."}
-addEventListener("resize",()=>{if(data&&!$("watch").hidden)hours()});
+new ResizeObserver(()=>{if(data&&!$("watch").hidden)hours()}).observe($("hours"));
 
 /* ---------- Data ---------- */
-function state(){const n=data.alerts.length,rank=["Medium","High","Critical"],worst=data.alerts.reduce((m,a)=>rank.indexOf(a.severity)>rank.indexOf(m)?a.severity:m,"Medium"),stopped=Date.now()/1000-data.collector>180,totals=`${data.inbound} incoming events from ${data.sources} addresses in 24 hours. ${data.blocked} dropped by the firewall.`;
+function state(){const n=data.alerts.length,rank=["Medium","High","Critical"],worst=data.alerts.reduce((m,a)=>rank.indexOf(a.severity)>rank.indexOf(m)?a.severity:m,"Medium"),idle=Date.now()/1000-data.collector,stopped=idle>180;
  $("state").className=stopped?"off":!n?"":worst=="Medium"?"warn":"bad";say("sword",stopped?"Collector stopped":n?`${worst} alert`:"All quiet");
- say("sum",(stopped?"Nothing new is being recorded. Restart the laptop, or start Digital Sentinel Collector in Task Scheduler. ":n?`${n} ${n==1?"alert":"alerts"} to review. `:"No alerts. ")+totals)}
+ say("sum",stopped?"Nothing new is being recorded. Restart the laptop, or start Digital Sentinel Collector in Task Scheduler.":n?"Open the items under Needs review and record what you find.":"Nothing needs your attention.");
+ const num=x=>x.toLocaleString(),open=data.contacts.filter(c=>c.scope=="public").length;say("f1",num(n));say("f2",num(data.inbound));say("f3",num(data.blocked));say("f3b",data.inbound?Math.round(data.blocked/data.inbound*100)+"% of incoming":"no traffic");say("f4",num(data.sources));say("f4b",open+" from the internet");
+ $("count").hidden=!n;$("count").textContent=n;$("count").setAttribute("aria-label",n+" alerts");$("live").replaceChildren(make("i",{className:"dot "+(stopped?"stop":"on")}),stopped?"Collector stopped":"Collector running")}
 function events(){const q=$("find").value.trim().toLowerCase();table("e",["Time","Source","Port","Protocol","Action"],data.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]).filter(r=>!q||r.join(" ").toLowerCase().includes(q)))}
 $("find").oninput=()=>data&&events();
-async function load(){if(!signedIn)return;try{const r=await get("/api/overview");if(!r.ok){if(signedIn){$("state").className="off";say("sword","Server error");say("sum","The server answered with error "+r.status+". Check its terminal.")}return}data=await r.json();
- state();details();contacts();if(!$("watch").hidden)hours();events();table("a",["Type","Source","Severity","Confidence","Score","Why"],data.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]))}
- catch(e){console.error(e);$("state").className="off";say("sword","No connection");say("sum","The server is not answering. Start Digital Sentinel Dashboard in Task Scheduler.")}}
-async function net(){if(!signedIn)return;const r=await get("/api/network");if(!r.ok){say("srv","Network details unavailable.");return}const d=await r.json();say("srv",`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`);table("n",["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}
+const shown=id=>!$(id).hidden;
+const load=once(async()=>{if(!signedIn)return;const r=await get("/api/overview");if(!r.ok){if(signedIn){const gone=r.status==503;$("state").className="off";say("sword",gone?"No connection":"Server error");say("sum",gone?"The server is not answering. Start Digital Sentinel Dashboard in Task Scheduler.":"The server answered with error "+r.status+". Check its log.")}return}
+ data=await r.json();show()});
+function show(){state();queue();details();contacts();if(shown("watch"))hours();if(shown("events"))events();table("a",["Type","Source","Severity","Confidence","Score","Why"],data.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]),data.alerts.map(x=>x.kind+x.src_ip))}
+const net=once(async()=>{if(!signedIn)return;const r=await get("/api/network");if(!r.ok){say("srv","Network details unavailable.");return}const d=await r.json();say("srv",`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`);table("n",["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))});
 let armed="";
-async function blocks(){if(!signedIn)return;const r=await get("/api/blocks");if(!r.ok)return;const d=await r.json();table("b",["Address","Status","Expires","Note"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-"]));
- d.forEach((x,i)=>{if(x.status=="active"||x.status=="pending"){const u=make("button",{textContent:"Unblock"});u.onclick=async()=>{await get("/api/blocks?ip="+encodeURIComponent(x.ip),{method:"DELETE"});blocks()};$("b").rows[i+1].insertCell().append(u)}})}
+const blocks=once(async()=>{if(!signedIn)return;const r=await get("/api/blocks");if(!r.ok)return;const d=await r.json();text($("f5"),d.filter(x=>x.status=="active").length);table("b",["Address","Status","Expires","Note","Action"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status=="remove"?"being removed":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-",
+  x.status=="active"||x.status=="pending"?{k:x.ip,el:()=>{const u=btn("Unblock",()=>busy(u,async()=>{const r=await get("/api/blocks?ip="+encodeURIComponent(x.ip),{method:"DELETE"});say("msg",r.ok?"Unblock requested.":"Could not unblock.");await blocks()}));return u}}:""]),d.map(x=>x.ip))});
 const reset=()=>{armed="";$("blk").textContent="Block";$("blk").className=""};$("ip").oninput=$("min").onchange=reset;
-$("blk").onclick=async()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!ip){say("msg","Enter an IP address first.");return}if(armed!==ip+m){armed=ip+m;$("blk").textContent=M(`Confirm: block ${ip} for ${m} min`);$("blk").className="main";return}reset();
- const r=await get("/api/blocks",{method:"POST",body:JSON.stringify({ip,minutes:m})});say("msg",r.ok?"Block requested.":(await r.json()).detail+"");blocks()};
-async function checkReputation(){const r=await get("/api/reputation?ip="+encodeURIComponent($("rip").value.trim())),d=await r.json();say("rmsg",!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${at(d.checked)} (AbuseIPDB).`)}
-$("rep").onclick=checkReputation;
-$("exp").onclick=async()=>{const r=await get("/api/exposure");if(!r.ok){say("xmsg","Lookup failed.");return}const d=await r.json();if(d.status=="unknown"){say("xmsg","Unknown: "+d.note);return}const list=a=>a.join(", ")||"none listed";
- say("xmsg",(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${at(d.checked)} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`)};
-async function surface(){if(!signedIn)return;const r=await get("/api/surface");if(!r.ok){say("smsg","Listening programs unavailable.");return}table("s",["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))}
-let reportText="";
-async function openReport(ip,kind){say("imsg","Creating report...");const r=await get("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind));if(!r.ok){say("imsg","Could not create the report.");return}reportText=await r.text();
- URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([reportText],{type:"text/markdown"}));$("dl").download="incident-"+kind.toLowerCase().replaceAll(" ","-")+"-"+ip.replace(/[^0-9a-z.]/gi,"-")+".md";say("rtext",reportText);$("report").hidden=false;say("imsg","Report ready for "+ip+".")}
+$("blk").onclick=()=>{const ip=$("ip").value.trim(),m=Number($("min").value);if(!ip){say("msg","Enter an IP address first.");return}if(armed!==ip+m){armed=ip+m;$("blk").textContent=M(`Confirm: block ${ip} for ${m} min`);$("blk").className="main";return}reset();
+ busy($("blk"),async()=>{say("msg","Checking that this address is safe to block...");const r=await get("/api/blocks",{method:"POST",body:JSON.stringify({ip,minutes:m})});say("msg",r.ok?"Block requested. The collector applies it within a few seconds.":(await r.json()).detail+"");await blocks()})};
+async function checkReputation(){say("rmsg","Checking...");const r=await get("/api/reputation?ip="+encodeURIComponent($("rip").value.trim())),d=await r.json();say("rmsg",!r.ok?String(d.detail):d.status!="ok"?`${d.status}: ${d.note}`:`${d.ip}: abuse score ${d.score}/100, ${d.reports??"?"} reports, ${d.country??"?"}, ${d.isp??"?"}. Checked ${at(d.checked)} (AbuseIPDB).`)}
+$("rep").onclick=()=>busy($("rep"),checkReputation);
+$("exp").onclick=()=>busy($("exp"),async()=>{say("xmsg","Checking...");const r=await get("/api/exposure");if(!r.ok){say("xmsg","Lookup failed.");return}const d=await r.json();if(d.status=="unknown"){say("xmsg","Unknown: "+d.note);return}const list=a=>a.join(", ")||"none listed";
+ say("xmsg",(d.status=="no_record"?`${d.ip}: no record in InternetDB. This does not prove nothing is exposed.`:`${d.ip}: ports ${list(d.ports)}. Hostnames: ${list(d.hostnames)}. Tags: ${list(d.tags)}. Possible vulnerabilities: ${list(d.vulns)}.`)+` Checked ${at(d.checked)} (Shodan InternetDB, updated weekly). A shared or reassigned IP may describe someone else's device.`)});
+const surface=once(async()=>{if(!signedIn)return;const r=await get("/api/surface");if(!r.ok){say("smsg","Listening programs unavailable.");return}table("s",["Attention","Port","Protocol","Program","Reach","What it is","Suggested check"],(await r.json()).map(x=>[x.attention,x.port,x.protocol,x.program,x.reach,x.what,x.advice]))});
+let reportText="",opener=null,turn=0;
+async function openReport(ip,kind){const mine=++turn;if($("report").hidden){opener=document.activeElement;$("report").hidden=false;document.body.classList.add("reading")}$("rtext").replaceChildren(make("p",{textContent:"Creating report..."}));$("dl").hidden=true;$("rprint").disabled=true;$("report").scrollTop=0;$("report").focus();
+ const r=await get("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind));if(mine!=turn)return;if(!r.ok){$("rtext").replaceChildren(make("p",{textContent:r.status==404?"This incident is more than 30 days old, or has been cleared.":"Could not create the report."}));return}reportText=await r.text();
+ URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([reportText],{type:"text/markdown"}));$("dl").download="incident-"+kind.toLowerCase().replaceAll(" ","-")+"-"+ip.replace(/[^0-9a-z.]/gi,"-")+".md";$("dl").hidden=$("rprint").disabled=false;doc("rtext",reportText)}
 $("ntest").onclick=async()=>{$("ntest").disabled=true;say("nmsg","Sending...");try{const r=await get("/api/notify/test",{method:"POST"});say("nmsg",r.ok?"Sent. If nothing appeared, turn off Do not disturb in Windows.":(await r.json()).detail+"")}catch{say("nmsg","The server is not answering.")}finally{$("ntest").disabled=false}};
-$("rclose").onclick=()=>{$("report").hidden=true};
-async function incidents(){if(!signedIn)return;const r=await get("/api/incidents");if(!r.ok){say("imsg","Incidents unavailable.");return}const d=await r.json();if($("report").hidden)say("imsg",d.length?"":"No incidents in the last 30 days.");
- table("i",["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));d.forEach((x,n)=>{const b=make("button",{textContent:"View report"});b.onclick=()=>openReport(x.src_ip,x.kind);$("i").rows[n+1].cells[5].replaceChildren(b)})}
-async function logonView(){if(!signedIn)return;const r=await get("/api/logons");if(!r.ok){say("lmsg","Failed logons unavailable.");return}const d=await r.json(),old=Date.now()/1000-d.checked>180;say("lmsg",(d.checked?`${d.total} failed logons. Last checked ${at(d.checked)}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":""));table("l",["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))}
+const shut=()=>{turn++;reportText="";$("rtext").replaceChildren();$("report").hidden=true;document.body.classList.remove("reading");if(opener?.isConnected)opener.focus()};
+$("rclose").onclick=shut;$("rprint").onclick=()=>print();addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("report").hidden)shut()});
+document.addEventListener("click",e=>{if(!$("report").hidden&&e.target.isConnected&&!e.target.closest("#report,button"))shut()});
+$("find1").onsubmit=e=>{e.preventDefault();const ip=$("q").value.trim();if(ip){location.hash="investigate";openProfile(ip);$("q").value=""}};
+const incidents=once(async()=>{if(!signedIn)return;const r=await get("/api/incidents");if(!r.ok){say("imsg","Incidents unavailable.");return}const d=await r.json();say("imsg",`${d.length} ${d.length==1?"incident":"incidents"}. Open a report to see the evidence and recommended actions.`);
+ table("i",["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),{k:x.kind+x.src_ip,el:()=>btn("View report",()=>openReport(x.src_ip,x.kind))}]),d.map(x=>x.kind+x.src_ip))});
+const logonView=once(async()=>{if(!signedIn)return;const r=await get("/api/logons");if(!r.ok){say("lmsg","Failed logons unavailable.");return}const d=await r.json(),old=Date.now()/1000-d.checked>180;say("lmsg",(d.checked?`${d.total} failed logons. Last checked ${at(d.checked)}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:old?" The collector may be stopped.":""));table("l",["Time","Account","Source","How","Reason"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.account,x.src_ip,x.kind,x.reason]))});
 const level=s=>s>=80?"Critical":s>=60?"High":s?"Medium":"Normal";
-async function signsView(){if(!signedIn)return;const r=await get("/api/signs");if(!r.ok){say("gmsg","Break-in signs unavailable.");return}const d=await r.json(),n=d.recent.filter(x=>x.score).length;
- say("gmsg",(d.checked?`${n} to review. Last checked ${at(d.checked)}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:""));table("g",["Time","Sign","Severity","Source","Detail"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.kind,level(x.score),x.src_ip,x.detail]))}
-async function outgoingView(){if(!signedIn)return;const r=await get("/api/outgoing");if(!r.ok){say("omsg","Outgoing connections unavailable.");return}const d=await r.json();
+const signsView=once(async()=>{if(!signedIn)return;const r=await get("/api/signs");if(!r.ok){say("gmsg","Break-in signs unavailable.");return}const d=await r.json(),n=d.recent.filter(x=>x.score).length;
+ say("gmsg",(d.checked?`${n} to review. Last checked ${at(d.checked)}.`:"Not checked yet.")+(d.error?" Problem: "+d.error:""));table("g",["Time","Sign","Severity","Source","Detail"],d.recent.map(x=>[new Date(x.ts).toLocaleString(),x.kind,level(x.score),x.src_ip,x.detail]))});
+const outgoingView=once(async()=>{if(!signedIn)return;const r=await get("/api/outgoing");if(!r.ok){say("omsg","Outgoing connections unavailable.");return}const d=await r.json();
  say("omsg",d.auto?"Automatic checks are on. New addresses are sent to AbuseIPDB, except those contacted by web browsers.":"Automatic checks are off. Turning them on sends the addresses your programs contact to AbuseIPDB, except those contacted by web browsers.");
- $("oauto").hidden=false;$("oauto").textContent=d.auto?"Turn off automatic checks":"Turn on automatic checks";$("oauto").onclick=async()=>{const q=await get("/api/outgoing/auto",{method:"POST",body:JSON.stringify({on:!d.auto})});if(q.ok)outgoingView();else say("omsg","Could not change the setting.")};
- table("o",["Program","Addresses","Checked","Worst score","Last seen"],d.programs.map(x=>[x.program,x.addresses,x.checked,x.worst==null?"-":`${x.worst}/100 (${x.ip})`,new Date(x.last).toLocaleString()]))}
-async function openProfile(ip){$("vip").value=ip;say("vmsg","Loading...");const r=await get("/api/profile?ip="+encodeURIComponent(ip));if(!r.ok){$("prof").hidden=true;say("vmsg",r.status==400?"That is not a valid IP address.":"Profile unavailable.");return}
+ $("oauto").hidden=false;$("oauto").textContent=d.auto?"Turn off automatic checks":"Turn on automatic checks";$("oauto").onclick=()=>busy($("oauto"),async()=>{const q=await get("/api/outgoing/auto",{method:"POST",body:JSON.stringify({on:!d.auto})});if(q.ok)await outgoingView();else say("omsg","Could not change the setting.")});
+ table("o",["Program","Addresses","Checked","Worst score","Last seen"],d.programs.map(x=>[x.program,x.addresses,x.checked,x.worst==null?"-":`${x.worst}/100 (${x.ip})`,new Date(x.last).toLocaleString()]))});
+let look=0;
+async function openProfile(ip){const mine=++look;$("vip").value=ip;say("vmsg","Loading...");const r=await get("/api/profile?ip="+encodeURIComponent(ip));if(mine!=look)return;if(!r.ok){$("prof").hidden=true;say("vmsg",r.status==400?"That is not a valid IP address.":"Profile unavailable.");return}
  const d=await r.json(),t=x=>x?new Date(x).toLocaleString():"never",rep=d.reputation,dev=d.devices[0];ip=d.ip;
  say("vmsg",d.events||d.programs.length||d.alerts.length?`Profile for ${ip}.`:`Nothing is stored about ${ip}.`);
- const facts=[["Kind",d.own?"This laptop":d.scope],["First seen",t(d.first)],["Last seen",t(d.last)],["Incoming events",`${d.events}, ${d.dropped} dropped`],["Block",d.block||"none"],
-  ["Reputation",rep?`${rep.score}/100, ${rep.country??"?"}, ${rep.isp??"?"}. Checked ${at(rep.checked)}`:d.scope=="public"?"not checked":"not a public address"],...(dev?[["Device",`${dev.name||"unnamed"} on ${dev.network_name}`]]:[])];
+ const facts=[["Kind",d.own?"This laptop":d.scope[0].toUpperCase()+d.scope.slice(1)],["First seen",t(d.first)],["Last seen",t(d.last)],["Incoming events",`${d.events}, ${d.dropped} dropped`],["Block",d.block||"None"],
+  ["Reputation",rep?`${rep.score}/100, ${rep.country??"?"}, ${rep.isp??"?"}. Checked ${at(rep.checked)}`:d.scope=="public"?"Not checked":"Not a public address"],...(dev?[["Device",`${dev.name||"unnamed"} on ${dev.network_name}`]]:[])];
  $("vfacts").replaceChildren(...facts.map(([k,v])=>{const e=make("div");e.append(make("span",{textContent:k}),make("b",{textContent:M(v)}));return e}));
- const act=(x,f)=>{const b=make("button",{textContent:x});b.onclick=f;return b};$("vact").replaceChildren(...(d.scope=="public"?[act("Check reputation",async()=>{$("rip").value=ip;await checkReputation();openProfile(ip)})]:[]),...(d.own?[]:[act("Block...",()=>{location.hash="defend";$("ip").value=ip;reset();$("blk").focus()})]));
+ $("vact").replaceChildren(...(d.scope=="public"?[btn("Check reputation",e=>busy(e.target,async()=>{$("rip").value=ip;await checkReputation();await openProfile(ip)}))]:[]),...(d.own?[]:[btn("Block...",()=>toBlock(ip))]));
  table("vports",["Port","Name","Protocol","Events"],d.ports.map(x=>[x.port,NAMES[x.port],x.protocol,x.count]));table("vdays",["Day","Allowed","Dropped"],d.days.map(x=>[x.day,x.allow,x.drop]));
  const h=[...d.alerts.map(a=>[Date.parse(a.time),"Alert",`${a.severity}: ${a.kind}. ${a.why.join("; ")}`]),...d.blocks.map(b=>[b.ts*1000,"Block",b.result]),...d.programs.map(p=>[Date.parse(p.last),"Contacted by this laptop",`${p.program}, port ${p.port}`])].sort((a,b)=>b[0]-a[0]);
  table("vhist",["Time","What","Detail"],h.map(x=>[new Date(x[0]).toLocaleString(),x[1],x[2]]));$("prof").hidden=false}
 $("vform").onsubmit=e=>{e.preventDefault();const ip=$("vip").value.trim();if(ip)openProfile(ip)};
-async function devicesView(force){if(!signedIn||(!force&&$("dnets").contains(document.activeElement)))return;const r=await get("/api/devices");if(!r.ok){say("dmsg","Device list unavailable.");return}const d=await r.json();
+const sendDevice=async(path,body)=>{const q=await get(path,{method:"POST",body:JSON.stringify(body)});if(q.ok)await devicesView();else say("dmsg","Could not save the change.")};
+const devicesView=once(async()=>{if(!signedIn)return;const r=await get("/api/devices");if(!r.ok){say("dmsg","Device list unavailable.");return}const d=await r.json();
  say("dmsg",d.length?"Only devices this laptop has noticed are listed. Your router has the full list.":"No devices yet. The collector checks once a minute.");
- const send=async(path,body)=>{const q=await get(path,{method:"POST",body:JSON.stringify(body)});if(q.ok)devicesView(true);else say("dmsg","Could not save the change.")};
- $("dnets").replaceChildren(...d.map((n,i)=>{const box=make("div"),b=make("button",{textContent:n.watched?"Stop watching":"Watch for new devices"}),row=make("div",{className:"row"}),tw=make("div",{className:"tw"}),t=make("table",{id:"dv"+i});b.onclick=()=>send("/api/devices/watch",{network:n.id,on:!n.watched});row.append(b,make("span",{textContent:n.watched?"New devices here raise an alert.":"Turn this on only for your own network."}));tw.append(t);box.append(make("h3",{textContent:M(n.name)}),row,tw);return box}));
- d.forEach((n,i)=>{table("dv"+i,["Status","Address","Hardware address","First seen","Last seen","Name"],n.devices.map(x=>[x.known?"Known":"New",x.ip,x.mac+(x.changing?" (can change)":""),new Date(x.first).toLocaleString(),new Date(x.last).toLocaleString(),""]));
-  n.devices.forEach((x,j)=>{const f=make("form",{className:"row"}),q=make("input",{value:hide?"":x.name,maxLength:40,placeholder:"For example, my phone"}),b=make("button",{textContent:"Save"});q.setAttribute("aria-label","Name for "+M(x.ip));f.style.margin=0;f.append(q,b);f.onsubmit=e=>{e.preventDefault();if(hide){say("dmsg","Show private details before renaming a device.");return}send("/api/devices/name",{network:n.id,mac:x.mac,name:q.value})};$("dv"+i).rows[j+1].cells[5].replaceChildren(f)})})}
+ keep($("dnets"),d,n=>n.id,n=>{const box=make("div"),row=make("div",{className:"row"}),tw=make("div",{className:"tw"});row.append(btn("",e=>busy(e.target,()=>sendDevice("/api/devices/watch",{network:n.id,on:!box._on}))),make("span"));tw.append(make("table",{id:"dv"+n.id}));box.append(make("h3"),row,tw);return box},
+  (box,n)=>{box._on=!!n.watched;text(box.children[0],M(n.name));text(box.children[1].children[0],n.watched?"Stop watching":"Watch for new devices");text(box.children[1].children[1],n.watched?"New devices here raise an alert.":"Turn this on only for your own network.")});
+ d.forEach(n=>table("dv"+n.id,["Status","Address","Hardware address","First seen","Last seen","Name"],n.devices.map(x=>[x.known?"Known":"New",x.ip,x.mac+(x.changing?" (can change)":""),new Date(x.first).toLocaleString(),new Date(x.last).toLocaleString(),{k:x.name+hide,el:()=>{const f=make("form",{className:"row"}),q=make("input",{value:hide?"":x.name,maxLength:40,placeholder:"For example, my phone"}),b=make("button",{textContent:"Save"});q.setAttribute("aria-label","Name for "+M(x.ip));f.style.margin=0;f.append(q,b);f.onsubmit=e=>{e.preventDefault();if(hide){say("dmsg","Show private details before renaming a device.");return}busy(b,()=>sendDevice("/api/devices/name",{network:n.id,mac:x.mac,name:q.value}))};return f}}]),n.devices.map(x=>x.mac)))});
+let policyText="";
 async function policyView(){if(!signedIn)return;const r=await get("/api/policy");if(!r.ok){say("pmsg","Policy unavailable.");return}const d=await r.json(),day=t=>new Date(t*1000).toLocaleDateString();
  say("pmsg",d.version?`Version ${d.version}. ${d.approved?"Approved "+day(d.approved):"Not approved yet"}. ${d.due?(d.review_ok?"Next review due ":"Review overdue since ")+day(d.due):"No review recorded yet"}. Events and connection records are deleted after ${d.retention_days} days${d.purged?", last checked "+at(d.purged.ran):" once the new collector runs"}.`:"SECURITY_POLICY.md is missing.");
- say("ptext",d.text);$("pok").hidden=!!d.approved||$("ptext").hidden||!d.version;table("r",["Reviewed","Incidents seen","Note"],d.reviews.map(x=>[at(x.ts),x.incidents,x.note||"-"]))}
+ if(policyText!=d.text+hide){policyText=d.text+hide;doc("ptext",d.text)}$("pok").hidden=!!d.approved||$("ptext").hidden||!d.version;table("r",["Reviewed","Incidents seen","Note"],d.reviews.map(x=>[at(x.ts),x.incidents,x.note||"-"]))}
 $("pview").onclick=()=>{const t=$("ptext");t.hidden=!t.hidden;$("pview").textContent=t.hidden?"Read policy":"Close policy";policyView()};
-$("pok").onclick=async()=>{const r=await get("/api/policy/approve",{method:"POST"});if(!r.ok){say("pmsg","Could not approve.");return}policyView()};
-$("rdone").onclick=async()=>{const r=await get("/api/reviews",{method:"POST",body:JSON.stringify({note:$("rnote").value})});if(!r.ok){say("pmsg","Could not record the review.");return}$("rnote").value="";policyView()};
+$("pok").onclick=()=>busy($("pok"),async()=>{const r=await get("/api/policy/approve",{method:"POST"});if(!r.ok){say("pmsg","Could not approve.");return}await policyView()});
+$("rdone").onclick=()=>busy($("rdone"),async()=>{const r=await get("/api/reviews",{method:"POST",body:JSON.stringify({note:$("rnote").value})});if(!r.ok){say("pmsg","Could not record the review.");return}$("rnote").value="";await policyView()});
 async function backupView(note=""){if(!signedIn)return;const r=await get("/api/backup");if(!r.ok){say("bmsg","Backup status unavailable.");return}const d=await r.json();say("bmsg",`${note}${d.count} ${d.count==1?"backup":"backups"} in ${d.folder}. Last backup: ${at(d.backup)}. Last restore test: ${at(d.test)}. Copy the newest one to a USB drive each week.`);table("bl",["Time","Action","File","Result","Detail"],d.log.map(x=>[at(x.ts),x.action,x.name,x.ok?"OK":"Failed",x.detail]))}
 async function backupDo(path,done){$("bnow").disabled=$("btest").disabled=true;say("bmsg","Working...");try{const r=await get(path,{method:"POST"});await backupView(r.ok?done+" ":(await r.json()).detail+". ")}catch{say("bmsg","The server is not answering.")}finally{$("bnow").disabled=$("btest").disabled=false}}
 $("bnow").onclick=()=>backupDo("/api/backup","Backup saved.");$("btest").onclick=()=>backupDo("/api/backup/test","Restore test passed.");
-$("cgo").onclick=async()=>{say("cmsg","Checking evidence...");const r=await get("/api/compliance");if(!r.ok){say("cmsg","Assessment failed.");return}const d=await r.json();say("cmsg",Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.");table("c",["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
- URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false};
+const assess=()=>busy($("cgo"),async()=>{say("cmsg","Checking evidence...");const r=await get("/api/compliance");if(!r.ok){say("cmsg","Assessment failed.");return}const d=await r.json();say("cmsg",Object.entries(d.summary).map(([k,n])=>`${k}: ${n}`).join(", ")+". Selected outcomes for this laptop only. Not a certification.");table("c",["Function","Outcome","Status","Evidence or reason","Next step"],d.rows.map(x=>[x.function,`${x.id}: ${x.outcome}`,x.status,x.evidence,x.next]));
+ const fn=[...new Set(d.rows.map(x=>x.function))];$("cover").replaceChildren(...fn.flatMap(f=>{const box=make("div");box.append(...d.rows.filter(x=>x.function==f).map(x=>{const i=make("i",{textContent:x.id.slice(3),title:`${x.id}: ${x.outcome}. ${x.status}. ${x.evidence}`});i.dataset.c=x.status;return i}));return[make("span",{textContent:f}),box]}));$("legend").hidden=false;
+ URL.revokeObjectURL($("cdl").href);$("cdl").href=URL.createObjectURL(new Blob([d.markdown],{type:"text/markdown"}));$("cdl").download="nist-csf-assessment.md";$("cdl").hidden=false});$("cgo").onclick=assess;
 
 /* ---------- Session ---------- */
-const slow=()=>{net();blocks();surface();incidents();logonView();policyView();backupView();signsView();outgoingView();devicesView()};
-function signed(on){signedIn=on;$("gate").hidden=on;$("app").hidden=!on}
-const start=()=>{signed(true);route();load();slow()};
-$("login").onsubmit=async e=>{e.preventDefault();try{const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});$("pw").value="";if(r.ok)start();else say("lsum",(await r.json()).detail+"")}catch{say("lsum","The server is not answering.")}};
+/* Each tab loads when it is opened and refreshes only while it is on screen. The number is seconds between refreshes. */
+const TABS={"Incidents":[incidents,30],"Break-in signs":[signsView,60],"Failed logons":[logonView,15],"Devices":[devicesView,60],"Programs online":[outgoingView,60],"My exposure":[net,300],"Blocked addresses":[blocks,5],"Listening programs":[surface,60],"Security policy":[once(policyView),300],"Backup and recovery":[once(()=>backupView()),300],"Assessment":[once(async()=>{if(!$("c").rows.length)await assess()}),300]},due=new Map();
+const here=()=>document.querySelector("[data-view]:not([hidden]) .tabs a[aria-current]")?.textContent;
+function refresh(){if(!signedIn)return;const t=TABS[here()];if(t){due.set(t,Date.now()+t[1]*1000);t[0]()}else if(shown("watch"))blocks()}
+function poll(){if(!signedIn||document.hidden)return;load.poll();if(shown("watch"))blocks.poll();const t=TABS[here()];if(t&&Date.now()>=(due.get(t)||0)){due.set(t,Date.now()+t[1]*1000);t[0].poll()}}
+function signed(on){signedIn=on;if(!on){$("report").hidden=true;document.body.classList.remove("reading")}$("gate").hidden=on;$("app").hidden=!on}
+const start=()=>{signed(true);load();route()};
+$("login").onsubmit=e=>{e.preventDefault();busy($("login").querySelector("button"),async()=>{try{const r=await fetch("/api/login",{method:"POST",headers:H(),body:JSON.stringify({username:$("user").value,password:$("pw").value})});$("pw").value="";if(r.ok)start();else say("lsum",(await r.json()).detail+"")}catch{say("lsum","The server is not answering.")}})};
 $("out").onclick=async()=>{await get("/api/logout",{method:"POST"});location.reload()};
-$("mask").onclick=()=>{hide=!hide;$("mask").setAttribute("aria-pressed",hide);$("mask").textContent=hide?"Show private details":"Hide private details";document.body.classList.toggle("hide",hide);$("cmsg").textContent=M($("cmsg").textContent);$("prof").hidden=true;$("vip").value="";say("vmsg","Shows everything stored about one address. Nothing is sent anywhere.");say("nmsg","New alerts also appear as Windows notifications.");$("rmsg").textContent="Sends the address to AbuseIPDB.";$("xmsg").textContent="Sends your public IP to Shodan InternetDB.";if(reportText)say("rtext",reportText);say("imsg","");if(data){state();details();contacts();events()}load();slow();devicesView(true);reset()};
+$("mask").onclick=()=>{hide=!hide;$("mask").setAttribute("aria-pressed",hide);$("mask").textContent=hide?"Show private details":"Hide private details";document.body.classList.toggle("hide",hide);$("cmsg").textContent=M($("cmsg").textContent);/* Empty every panel first, so nothing stays on a hidden tab as it was. */["i","g","l","o","n","b","s","r","bl","dnets","vfacts","vports","vdays","vhist"].forEach(x=>$(x).replaceChildren());["srv","bmsg","gmsg","lmsg","omsg","dmsg","pmsg","msg"].forEach(x=>say(x,""));policyText="";$("ptext").replaceChildren();$("tip").textContent="";$("tip").hidden=true;look++;$("prof").hidden=true;$("vip").value="";say("vmsg","Shows everything stored about one address. Nothing is sent anywhere.");say("nmsg","New alerts also appear as Windows notifications.");$("rmsg").textContent="Sends the address to AbuseIPDB.";$("xmsg").textContent="Sends your public IP to Shodan InternetDB.";if(reportText)doc("rtext",reportText);say("imsg","");if(data){show();events();if(shown("watch"))draw()}load();refresh();reset()};
 $("full").hidden=!document.fullscreenEnabled;$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})};tick();setInterval(tick,1000);
-setInterval(load,5000);setInterval(blocks,5000);setInterval(logonView,15000);setInterval(()=>{net();surface();incidents();signsView();outgoingView();devicesView()},60000);
-fetch("/api/overview",{headers:H()}).then(r=>{if(r.ok)start()}).catch(()=>{});
+setInterval(poll,5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+get("/api/blocks").then(r=>{if(r.ok)start()});
 </script></html>
