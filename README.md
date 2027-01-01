@@ -16,6 +16,7 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Lists listening programs and flags risky ports (report only)
 - Creates Markdown incident reports with timeline, MITRE ATT&CK and NIST CSF mapping
 - Follows a written [security policy](SECURITY_POLICY.md): deletes events after 90 days and records weekly reviews
+- Starts with Windows and shows a notification for new alerts
 - Backs up its database, tests the restore and has a written [recovery plan](RECOVERY_PLAN.md)
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
 - Checks a public IP's reputation with AbuseIPDB
@@ -24,54 +25,47 @@ Version 1. It is not yet a full security platform (see Roadmap).
 ## How it works
 
 ```
-Windows Firewall log -> collector (Administrator) -> SQLite <- API (normal user) <- dashboard
-                              |
-                        firewall rules
+Windows Firewall log --> collector (Windows system account) --> SQLite <-- dashboard and notifications (normal user)
+Windows Security log -->        |
+                          firewall rules
 ```
 
 The dashboard only requests a block. The collector validates it again, applies it, reads it back and removes it when it expires.
 
-## Setup
+## Install
 
-Tested on Windows 11 with Python 3.11. A newer Python is recommended.
+Needs Windows 11 and `winget`. In an Administrator PowerShell, from this folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The installer puts a separate Python and the program in Program Files, moves the data to `C:\ProgramData\DigitalSentinel`, returns the firewall log to its default Windows location, and starts everything with Windows. Run it again to update.
+
+Create your dashboard account, or reset the password, in an Administrator PowerShell:
+
+```powershell
+& "$env:ProgramFiles\DigitalSentinel\.venv\Scripts\python.exe" -I -m sentinel.auth
+```
+
+Then open the Digital Sentinel shortcut on the desktop. `uninstall.ps1` removes the program and keeps your data.
+
+Optional reputation lookups need a free AbuseIPDB key. Save it encrypted for your Windows account in a normal PowerShell, then restart the dashboard task:
+
+```powershell
+Read-Host "Paste key" -AsSecureString | ConvertFrom-SecureString | Set-Content "$HOME\.sentinel-key"
+```
+
+## Why it is installed this way
+
+The first version ran as administrator from a folder on the Desktop. Any malware running as the normal user could have edited that code, or the Python it used, and gained administrator rights. Now both are in Program Files, where only administrators can change them.
+
+## Develop
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pytest
-python -m sentinel.auth   # create your account
-```
-
-Enable firewall logging once, in an Administrator PowerShell:
-
-```powershell
-Set-NetFirewallProfile -Profile Domain,Private,Public -LogAllowed True -LogBlocked True -LogMaxSizeKilobytes 16384
-Get-NetFirewallProfile | Format-Table Name,LogFileName
-```
-
-## Run
-
-Collector, in an Administrator PowerShell, from the project folder:
-
-```powershell
-.\.venv\Scripts\python.exe -m sentinel.collector
-```
-
-If your log is not in the default System32 location, add its path to the command.
-
-Dashboard, in a normal PowerShell:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn sentinel.api:app --host 127.0.0.1 --port 8001
-```
-
-Open http://127.0.0.1:8001 and sign in. Run `python -m sentinel.auth` again to reset the password.
-
-Optional reputation lookups need a free AbuseIPDB key. Set it before starting the server, and never commit it. Run this line by itself:
-
-```powershell
-$env:ABUSEIPDB_KEY = (Read-Host "Paste key").Trim()
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 ## Detection
@@ -119,7 +113,7 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 - Only scan devices and networks you own or have permission to test.
 - Blocking refuses your own addresses, gateway and DNS servers.
 - Blocks expire only while the collector is running. Remove all of them with `Get-NetFirewallRule -Group DigitalSentinel | Remove-NetFirewallRule`.
-- The collector runs code from this folder as Administrator, so keep others from writing to it.
+- Malware running as your user cannot change the program, but it could still read or change the stored data.
 - A source IP does not identify a person.
 - Ports 49152 and above are not included in scan detection.
 - Behind a home router, most internet scans never reach the laptop.

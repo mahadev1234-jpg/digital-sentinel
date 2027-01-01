@@ -1,9 +1,18 @@
 """Storage and Windows Firewall log collection."""
-import hashlib, os, sqlite3
+import hashlib, json, os, sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
-DB = os.getenv("SENTINEL_DB", "sentinel.db")
+CONFIG = Path(__file__).resolve().parent.parent / "config.json"
+
+def database(config=CONFIG):
+    """The installer writes config.json. Without it, the database is in the current folder."""
+    if os.getenv("SENTINEL_DB"):
+        return os.environ["SENTINEL_DB"]
+    return json.loads(config.read_text(encoding="utf-8"))["db"] if config.exists() else "sentinel.db"
+
+DB = database()
 COLS = "ts action protocol src_ip dst_ip src_port dst_port tcpflags path raw".split()
 
 @contextmanager

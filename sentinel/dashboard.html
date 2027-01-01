@@ -87,7 +87,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 Consolas,ui-monos
 <div id="incidents" class="view" data-view hidden>
  <section><h2>Incidents, last 30 days</h2><p id="imsg" role="status"></p><div class="tw"><table id="i"></table></div>
   <div id="report" hidden><div class="row"><a id="dl">Download this report</a><button id="rclose">Close</button></div><pre id="rtext"></pre></div></section>
- <section><h2>Alerts, last 24 hours</h2><div class="tw"><table id="a"></table></div></section>
+ <section><h2>Alerts, last 24 hours</h2><p id="nmsg" role="status">New alerts also appear as Windows notifications.</p><div class="row"><button id="ntest">Send a test notification</button></div><div class="tw"><table id="a"></table></div></section>
  <section><h2>Failed Windows logons, last 24 hours</h2><p id="lmsg" role="status"></p><div class="tw"><table id="l"></table></div></section></div>
 <div id="investigate" class="view" data-view hidden>
  <section><h2>Reputation</h2><p id="rmsg" role="status">Sends the address to AbuseIPDB.</p><div class="row"><input id="rip" class="addr" placeholder="Public IP address" aria-label="Public IP address"><button id="rep">Check</button></div></section>
@@ -180,12 +180,12 @@ addEventListener("resize",()=>{if(data&&!$("watch").hidden)hours()});
 /* ---------- Data ---------- */
 function state(){const n=data.alerts.length,rank=["Medium","High","Critical"],worst=data.alerts.reduce((m,a)=>rank.indexOf(a.severity)>rank.indexOf(m)?a.severity:m,"Medium"),stopped=Date.now()/1000-data.collector>180,totals=`${data.inbound} incoming events from ${data.sources} addresses in 24 hours. ${data.blocked} dropped by the firewall.`;
  $("state").className=stopped?"off":!n?"":worst=="Medium"?"warn":"bad";say("sword",stopped?"Collector stopped":n?`${worst} alert`:"All quiet");
- say("sum",(stopped?"Nothing new is being recorded. Start the collector in the Administrator window. ":n?`${n} ${n==1?"alert":"alerts"} to review. `:"No alerts. ")+totals)}
+ say("sum",(stopped?"Nothing new is being recorded. Restart the laptop, or start Digital Sentinel Collector in Task Scheduler. ":n?`${n} ${n==1?"alert":"alerts"} to review. `:"No alerts. ")+totals)}
 function events(){const q=$("find").value.trim().toLowerCase();table("e",["Time","Source","Port","Protocol","Action"],data.recent.map(x=>[new Date(x.ts).toLocaleString(),x.src_ip,x.dst_port,x.protocol,x.action]).filter(r=>!q||r.join(" ").toLowerCase().includes(q)))}
 $("find").oninput=()=>data&&events();
 async function load(){if(!signedIn)return;try{const r=await get("/api/overview");if(!r.ok){if(signedIn){$("state").className="off";say("sword","Server error");say("sum","The server answered with error "+r.status+". Check its terminal.")}return}data=await r.json();
  state();details();contacts();if(!$("watch").hidden)hours();events();table("a",["Type","Source","Severity","Confidence","Score","Why"],data.alerts.map(x=>[x.kind,x.src_ip,x.severity,x.confidence,x.score,x.why.join("; ")]))}
- catch(e){console.error(e);$("state").className="off";say("sword","No connection");say("sum","The server is not answering. Start it in the VS Code terminal.")}}
+ catch(e){console.error(e);$("state").className="off";say("sword","No connection");say("sum","The server is not answering. Start Digital Sentinel Dashboard in Task Scheduler.")}}
 async function net(){if(!signedIn)return;const r=await get("/api/network");if(!r.ok){say("srv","Network details unavailable.");return}const d=await r.json();say("srv",`Public IP: ${d.public_ip??"unknown"}. Gateway: ${d.gateways.join(", ")||"unknown"}. DNS: ${d.dns.join(", ")||"unknown"}. Address changes recorded: ${d.changes.length}.`);table("n",["Interface","Addresses","Scope"],d.interfaces.map(i=>[i.name,i.addresses.join(", "),i.scopes.join(", ")]))}
 let armed="";
 async function blocks(){if(!signedIn)return;const r=await get("/api/blocks");if(!r.ok)return;const d=await r.json();table("b",["Address","Status","Expires","Note"],d.map(x=>[x.ip,x.status=="pending"?"waiting for collector":x.status,x.status=="active"?new Date(x.until*1000).toLocaleTimeString():"-",x.detail||"-"]));
@@ -200,6 +200,7 @@ async function surface(){if(!signedIn)return;const r=await get("/api/surface");i
 let reportText="";
 async function openReport(ip,kind){say("imsg","Creating report...");const r=await get("/api/report?ip="+encodeURIComponent(ip)+"&kind="+encodeURIComponent(kind));if(!r.ok){say("imsg","Could not create the report.");return}reportText=await r.text();
  URL.revokeObjectURL($("dl").href);$("dl").href=URL.createObjectURL(new Blob([reportText],{type:"text/markdown"}));$("dl").download="incident-"+(kind=="Port scan"?"scan-":"logons-")+ip.replace(/[^0-9a-z.]/gi,"-")+".md";say("rtext",reportText);$("report").hidden=false;say("imsg","Report ready for "+ip+".")}
+$("ntest").onclick=async()=>{$("ntest").disabled=true;say("nmsg","Sending...");try{const r=await get("/api/notify/test",{method:"POST"});say("nmsg",r.ok?"Sent. If nothing appeared, turn off Do not disturb in Windows.":(await r.json()).detail+"")}catch{say("nmsg","The server is not answering.")}finally{$("ntest").disabled=false}};
 $("rclose").onclick=()=>{$("report").hidden=true};
 async function incidents(){if(!signedIn)return;const r=await get("/api/incidents");if(!r.ok){say("imsg","Incidents unavailable.");return}const d=await r.json();if($("report").hidden)say("imsg",d.length?"":"No incidents in the last 30 days.");
  table("i",["Type","Source","Severity","Score","Time","Report"],d.map(x=>[x.kind,x.src_ip,x.severity,x.score,new Date(x.time).toLocaleString(),""]));d.forEach((x,n)=>{const b=make("button",{textContent:"View report"});b.onclick=()=>openReport(x.src_ip,x.kind);$("i").rows[n+1].cells[5].replaceChildren(b)})}

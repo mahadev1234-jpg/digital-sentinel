@@ -1,7 +1,8 @@
 """Failed Windows logons (Security event 4625), read by the elevated collector."""
-import ipaddress, json, os, re, subprocess, time
+import ipaddress, json, re, subprocess, time
 from collections import defaultdict
 from datetime import datetime
+from . import ps
 from .core import connect
 
 LOCAL = "this laptop"
@@ -35,12 +36,7 @@ def setup(c):
     c.execute("CREATE TABLE IF NOT EXISTS logon_state(id INTEGER PRIMARY KEY CHECK(id=1), checked REAL, error TEXT)")
 
 def powershell(seconds):
-    run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
-                         env={**os.environ, "DS_MS": str(int(seconds * 1000))},
-                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip()[:200] or "PowerShell failed")
-    return json.loads(run.stdout)["events"] or []
+    return json.loads(ps.run(SCRIPT, {"DS_MS": str(int(seconds * 1000))}))["events"] or []
 
 def source(text):
     try:

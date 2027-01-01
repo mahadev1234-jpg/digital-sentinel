@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, backup, compliance, exposure, logons, policy, report
+from . import auth as accounts, backup, compliance, exposure, logons, notify, policy, report
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -63,6 +63,20 @@ def find_alerts(inbound, failures):
 @app.get("/")
 def page():
     return FileResponse(Path(__file__).with_name("dashboard.html"))
+
+def day_alerts():
+    """Alerts from the last 24 hours and the collector's last check, for notifications."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    with connect() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=?", (since,))]
+    return find_alerts(list(external(rows)), failed_logons(since)), logons.state()["checked"]
+
+@app.post("/api/notify/test", dependencies=[Depends(auth)])
+def notify_test():
+    try:
+        notify.send("Test notification", "Digital Sentinel can reach you.")
+    except Exception as e:
+        raise HTTPException(500, f"Windows did not show it: {str(e)[:150]}")
 
 @app.get("/api/overview", dependencies=[Depends(auth)])
 def overview():

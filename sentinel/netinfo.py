@@ -2,6 +2,7 @@
 import ipaddress, json, socket, subprocess, time, urllib.request
 from datetime import datetime, timezone
 import psutil
+from . import ps
 from .core import connect
 
 CGNAT = ipaddress.ip_network("100.64.0.0/10")
@@ -36,13 +37,12 @@ def interfaces():
 
 def system_servers():
     try:
-        run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
-                             capture_output=True, text=True, timeout=15, check=True)
-        data = json.loads(run.stdout)
+        out = ps.run(SCRIPT, timeout=15)
+        data = json.loads(out)
         clean = lambda v: sorted({x for x in v if x not in ("0.0.0.0", "::") and classify(x) != "invalid"
                                   and not x.lower().startswith("fec0:")})
         return {"gateways": clean(data["gateways"]), "dns": clean(data["dns"])}
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         return {"gateways": [], "dns": []}
 
 def public_ip():

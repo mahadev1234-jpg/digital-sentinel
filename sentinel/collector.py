@@ -1,18 +1,34 @@
-"""Run elevated: python -m sentinel.collector [log path]"""
-import os, sys, time
+"""Collect events and apply blocks. Needs administrator rights.
+
+    python -m sentinel.collector [LOG]         run in a window
+    python -m sentinel.collector --service     run from Task Scheduler, writing to logs/collector.log
+    python -m sentinel.collector --once LOG    read a log once, then stop
+"""
+import os, sqlite3, sys, time
+from pathlib import Path
 from .core import collect
 from .blocking import process
 from . import logons, policy
 
-def main():
-    default = os.path.expandvars(r"%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log")
-    log = sys.argv[1] if len(sys.argv) > 1 else default
-    print(f"Watching {log} (Ctrl+C to stop)")
-    next_logons, last_error, next_purge = 0, None, 0
+DEFAULT_LOG = os.path.expandvars(r"%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log")
+
+def main(args):
+    service = "--service" in args
+    paths = [a for a in args if not a.startswith("--")]
+    log = paths[0] if paths else DEFAULT_LOG
+    if "--once" in args:
+        print(f"{collect(log + '.old') + collect(log)} new events")
+        return
+    if service:
+        folder = Path(__file__).resolve().parent.parent / "logs"
+        folder.mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open(folder / "collector.log", "w", encoding="utf-8", buffering=1)
+    print(f"Watching {log}" + ("" if service else " (Ctrl+C to stop)"))
+    next_logons, next_purge, last_error, last_retry = 0, 0, None, None
     while True:
         try:
             n = collect(log + ".old") + collect(log)
-            if n:
+            if n and not service:
                 print(f"{n} new events")
             process()
             if time.time() >= next_purge:
@@ -30,14 +46,17 @@ def main():
                     if str(e) != last_error:
                         last_error = str(e)
                         print(f"Cannot read failed logons: {last_error}")
+            last_retry = None
         except PermissionError:
             sys.exit("Permission denied. Run this from an elevated PowerShell.")
-        except OSError as e:
-            print(f"Retrying: {e}")
+        except (OSError, sqlite3.Error) as e:
+            if str(e) != last_retry:   # report a repeating problem once
+                last_retry = str(e)
+                print(f"Retrying: {e}")
         time.sleep(5)
 
 if __name__ == "__main__":
     try:
-        main()
+        main(sys.argv[1:])
     except KeyboardInterrupt:
         print("Collector stopped.")

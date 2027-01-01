@@ -1,5 +1,6 @@
 """Manual, expiring IP blocks. The API only requests; the elevated collector applies."""
-import hashlib, ipaddress, os, subprocess, time
+import hashlib, ipaddress, subprocess, time
+from . import ps
 from .core import connect
 from .netinfo import CGNAT, interfaces, system_servers
 
@@ -69,12 +70,8 @@ def history(ip, db=None):
         return [dict(r) for r in c.execute("SELECT ts, result FROM block_log WHERE ip=? ORDER BY ts", (ip,))]
 
 def powershell(script, ip):
-    env = {**os.environ, "DS_IP": ip, "DS_NAME": "DigitalSentinel-" + hashlib.sha256(ip.encode()).hexdigest()[:16]}
-    run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                         env=env, capture_output=True, text=True, timeout=30)
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip()[:200] or "PowerShell failed")
-    return run.stdout.strip()
+    name = "DigitalSentinel-" + hashlib.sha256(ip.encode()).hexdigest()[:16]
+    return ps.run(script, {"DS_IP": ip, "DS_NAME": name}, timeout=30)
 
 def process(db=None, run=powershell):
     """Apply pending requests and remove expired or unwanted rules."""

@@ -29,7 +29,7 @@ def lookup(text, db=None, get=fetch):
     unknown = lambda note: {"ip": ip, "status": "unknown", "note": note}
     key = os.getenv("ABUSEIPDB_KEY", "").strip()
     if not key:
-        return unknown("No API key set in the server terminal")
+        return unknown("No AbuseIPDB key found. See the README")
     try:
         result = get(ip, key)
     except urllib.error.HTTPError as e:
