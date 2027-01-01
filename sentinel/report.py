@@ -115,3 +115,46 @@ def build_logons(alert, failures, servers, reputation=None, responses=()):
             "- Unrecognised account names are not stored, because people sometimes type a password there.", "",
             "## Analyst notes", "", "_Write your conclusion here._", ""]
     return "\n".join(out)
+
+
+def simple(title, alert, mapping, nist, body, actions, responses, limits):
+    """The parts that every incident report shares."""
+    out = [f"# Incident report: {title}", "", f"Created {datetime.now().astimezone():%Y-%m-%d %H:%M} (laptop time)", "",
+           "## Summary", "", f"- Severity: {alert['severity']} (score {alert['score']} of 100)",
+           f"- Confidence: {alert['confidence']}", f"- Source: {alert['src_ip']}", f"- Time: {local(alert['time'])}", "",
+           "## Why it was flagged", "", *[f"- {w}" for w in alert["why"]], "", *body, "",
+           "## Response taken", ""]
+    out += [f"- {local(r['ts'])}: {r['result']}" for r in responses] or ["No block has been requested."]
+    out += ["", "## Recommended actions", "", *[f"{n}. {a}" for n, a in enumerate(actions, 1)], "",
+            "## Framework mapping", "", f"- MITRE ATT&CK v19: {mapping}. Inferred from one kind of record.", f"- NIST CSF 2.0: {nist}", "",
+            "## Limitations", "", *[f"- {text}" for text in limits], "",
+            "## Analyst notes", "", "_Write your conclusion here._", ""]
+    return "\n".join(out)
+
+
+def build_signs(alert, rows, kind, servers, responses=()):
+    _, mapping, first = kind
+    body = ["## What Windows recorded", "", "| Time | Detail |", "|---|---|", *[f"| {local(r['ts'])} | {r['detail']} |" for r in rows[:100]]]
+    actions = [first, "Check what else happened around the same time on the Incidents and Events pages."]
+    if alert["src_ip"] in servers["gateways"] or alert["src_ip"] in servers["dns"]:
+        actions.append("Do NOT block: this address is currently your gateway or DNS server.")
+    elif alert["src_ip"] != "this laptop":
+        actions.append("If you do not recognise the device, block its address and change your Windows password.")
+    actions.append("If you cannot explain it, follow part C of RECOVERY_PLAN.md.")
+    return simple(f"{alert['kind'].lower()} on this laptop", alert, mapping,
+                  "DE.CM-03 (user activity is monitored) and DE.AE-02 (adverse events are analysed)", body, actions, responses,
+                  ["The record shows what happened, not why. Normal maintenance can look the same.",
+                   "An attacker with administrator rights could turn off or change these records."])
+
+
+def build_outgoing(alert, rows, responses=()):
+    body = ["## Programs that contacted it", "", "| Program | Port | First seen | Last seen |", "|---|---|---|---|",
+            *[f"| {r['program']} | {r['port']} | {local(r['first'])} | {local(r['last'])} |" for r in rows[:50]], "",
+            f"AbuseIPDB score {rows[0]['score']}/100. Network: {str(rows[0]['isp'] or 'unknown').replace('|', ' ')}"]
+    return simple(f"contact with a reported address, {alert['src_ip']}", alert, "T1071 Application Layer Protocol (Command and Control)",
+                  "DE.CM-01 (networks are monitored) and DE.AE-02 (adverse events are analysed)", body,
+                  ["Check whether you recognise the program and installed it yourself.",
+                   "Run a full Microsoft Defender scan if you do not.",
+                   "Block the address on the Defend page. This stops contact in both directions, and may break the program."],
+                  responses, ["Many websites and programs can share one address, so a good program can contact a reported one.",
+                              "Connections are sampled every 10 seconds, so short ones can be missed."])

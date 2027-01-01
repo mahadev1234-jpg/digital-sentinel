@@ -5,16 +5,24 @@ from .core import connect
 from .netinfo import CGNAT, interfaces, system_servers
 
 HEAD = "$ErrorActionPreference='Stop';"
+# Each block is two rules, so the address can neither reach this laptop nor be contacted by it.
 BLOCK = HEAD + """
-if(-not(Get-NetFirewallRule -Name $env:DS_NAME -ErrorAction SilentlyContinue)){
- New-NetFirewallRule -Name $env:DS_NAME -DisplayName "Digital Sentinel $env:DS_IP" -Group DigitalSentinel -Direction Inbound -Action Block -RemoteAddress $env:DS_IP | Out-Null}
-$r=Get-NetFirewallRule -PolicyStore ActiveStore -Name $env:DS_NAME
-if("$($r.Enabled)" -ne 'True' -or "$($r.Action)" -ne 'Block'){throw 'Rule is not active'}
-($r | Get-NetFirewallAddressFilter).RemoteAddress
+foreach($way in 'Inbound','Outbound'){
+ $name=$env:DS_NAME; if($way -eq 'Outbound'){$name+='-Out'}
+ if(-not(Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue)){
+  New-NetFirewallRule -Name $name -DisplayName "Digital Sentinel $env:DS_IP $way" -Group DigitalSentinel -Direction $way -Action Block -RemoteAddress $env:DS_IP | Out-Null}
+ $r=Get-NetFirewallRule -PolicyStore ActiveStore -Name $name
+ if("$($r.Enabled)" -ne 'True' -or "$($r.Action)" -ne 'Block' -or "$($r.Direction)" -ne $way){throw "$way rule is not active"}
+ $seen=($r | Get-NetFirewallAddressFilter).RemoteAddress
+ if($way -eq 'Inbound'){$first=$seen}elseif("$seen" -ne "$first"){throw 'The two rules do not match'}
+}
+$first
 """
 UNBLOCK = HEAD + """
-Get-NetFirewallRule -Name $env:DS_NAME -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-if(Get-NetFirewallRule -PolicyStore ActiveStore -Name $env:DS_NAME -ErrorAction SilentlyContinue){throw 'Rule still present'}
+foreach($name in $env:DS_NAME,"$env:DS_NAME-Out"){
+ Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+ if(Get-NetFirewallRule -PolicyStore ActiveStore -Name $name -ErrorAction SilentlyContinue){throw 'Rule still present'}
+}
 """
 
 def check(text):

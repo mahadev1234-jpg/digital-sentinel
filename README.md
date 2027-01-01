@@ -12,10 +12,12 @@ Version 1. It is not yet a full security platform (see Roadmap).
 - Detects repeated failed Windows logons (event 4625) and compares them with port scans
 - Shows interfaces, public IP, gateway and DNS, and records address changes
 - Signs you in with an Argon2 password hash, expiring sessions and a lockout after 5 wrong passwords
-- Blocks an IP temporarily, after confirmation, and verifies the Windows rule
+- Blocks an IP temporarily, in both directions, after confirmation, and verifies the Windows rule
 - Lists listening programs and flags risky ports (report only)
 - Creates Markdown incident reports with timeline, MITRE ATT&CK and NIST CSF mapping
 - Follows a written [security policy](SECURITY_POLICY.md): deletes events after 90 days and records weekly reviews
+- Watches for break-in signs: sign-ins after failures, remote sign-ins, new accounts, administrators and services, cleared logs, and Defender changes
+- Lists programs that contact the internet and can check the addresses with AbuseIPDB (off until you turn it on)
 - Starts with Windows and shows a notification for new alerts
 - Backs up its database, tests the restore and has a written [recovery plan](RECOVERY_PLAN.md)
 - Assesses 17 selected NIST CSF 2.0 outcomes from stored evidence, including the gaps
@@ -106,6 +108,7 @@ An Nmap scan of 1,000 ports from a phone produced log entries for only six, most
 |---|---|---|
 | api.ipify.org, checkip.amazonaws.com | Your request (reveals your public IP) | While the dashboard is connected, or on an exposure check |
 | AbuseIPDB | The public IP you enter | When you click Check |
+| AbuseIPDB | Addresses contacted by programs other than web browsers, at most 200 a day | Only if you turn on automatic checks |
 | Shodan InternetDB (non-commercial use) | Your public IP | When you click the exposure button |
 
 ## Safety and limitations

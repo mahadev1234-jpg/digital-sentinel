@@ -37,7 +37,7 @@ def assess(incidents, listening, db=None):
         lookups = count(c, "intel")
         exposure = count(c, "exposure")
         failures = count(c, "logons", "ts>=?", (day,))
-        watching = count(c, "logon_state", "checked>=?", (time.time() - 86400,))
+        watching = count(c, "logon_state", "checked>=?", (time.time() - 86400,)) and count(c, "signs_state", "checked>=?", (time.time() - 86400,))
         backed_up = count(c, "backup_log", "action='backup' AND ok=1 AND ts>=?", (time.time() - 7 * 86400,))
         tested = count(c, "backup_log", "action='restore test' AND ok=1 AND ts>=?", (time.time() - 30 * 86400,))
         blocked = count(c, "block_log", "result='active'")
@@ -83,8 +83,8 @@ def assess(incidents, listening, db=None):
         "Firewall events and failed logons are compared by address" if events and watching
         else "Needs recent firewall events and logon checks", "Add more sources, such as Sysmon")
     add("DE.CM-03", "User activity is monitored", "Partial", watching,
-        f"{failures} failed Windows logons in 24 hours" if watching else "The logon log was not read in 24 hours",
-        "Also watch successful logons at unusual times")
+        f"Sign-ins, accounts and services are watched. {failures} failed logons in 24 hours" if watching else "The Windows logs were not read in 24 hours",
+        "Also watch changes to important files")
     add("RS.AN-03", "Incidents are investigated", "Partial", incidents,
         f"{len(incidents)} incident reports available", "Complete the analyst notes in each report")
     add("RS.MI-01", "Incidents are contained", "Partial", blocked,

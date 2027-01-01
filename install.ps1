@@ -67,8 +67,11 @@ Set-NetFirewallProfile -Profile Domain,Private,Public -LogFileName '%systemroot%
 foreach ($f in $old) {
     if ($f -ne $default -and (Test-Path $f)) { & $run -I -m sentinel.collector --once $f; Check 'Reading the last events from the old log' }
 }
-auditpol /set /subcategory:'{0CCE9215-69AE-11D9-BED3-505054503030}' /failure:enable | Out-Null
-Check 'Turning on failed logon records'
+# Logons, user account changes and group changes.
+foreach ($guid in '{0CCE9215-69AE-11D9-BED3-505054503030}', '{0CCE9235-69AE-11D9-BED3-505054503030}', '{0CCE9237-69AE-11D9-BED3-505054503030}') {
+    auditpol /set /subcategory:$guid /success:enable /failure:enable | Out-Null
+    Check 'Turning on Windows security records'
+}
 
 Step '6 of 7: Start with Windows'
 $options = @{ AllowStartIfOnBatteries = $true; DontStopIfGoingOnBatteries = $true; StartWhenAvailable = $true

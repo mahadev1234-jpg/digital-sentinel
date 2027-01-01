@@ -8,7 +8,7 @@ import os, sqlite3, sys, time
 from pathlib import Path
 from .core import collect
 from .blocking import process
-from . import logons, policy
+from . import logons, outgoing, policy, signs
 
 DEFAULT_LOG = os.path.expandvars(r"%SystemRoot%\System32\LogFiles\Firewall\pfirewall.log")
 
@@ -24,7 +24,10 @@ def main(args):
         folder.mkdir(exist_ok=True)
         sys.stdout = sys.stderr = open(folder / "collector.log", "w", encoding="utf-8", buffering=1)
     print(f"Watching {log}" + ("" if service else " (Ctrl+C to stop)"))
-    next_logons, next_purge, last_error, last_retry = 0, 0, None, None
+    jobs = [{"name": "failed Windows logons", "run": logons.collect, "every": 30, "next": 0, "error": None},
+            {"name": "break-in signs", "run": signs.collect, "every": 60, "next": 0, "error": None},
+            {"name": "outgoing connections", "run": outgoing.record, "every": 10, "next": 0, "error": None}]
+    next_purge, last_retry = 0, None
     while True:
         try:
             n = collect(log + ".old") + collect(log)
@@ -36,16 +39,17 @@ def main(args):
                 removed = policy.purge()
                 if removed:
                     print(f"{removed} records older than {policy.RETENTION_DAYS} days deleted")
-            if time.time() >= next_logons:
-                next_logons = time.time() + 30
-                try:
-                    failed, last_error = logons.collect(), None
-                    if failed:
-                        print(f"{failed} failed Windows logons")
-                except RuntimeError as e:
-                    if str(e) != last_error:
-                        last_error = str(e)
-                        print(f"Cannot read failed logons: {last_error}")
+            for job in jobs:
+                if time.time() >= job["next"]:
+                    job["next"] = time.time() + job["every"]
+                    try:
+                        found, job["error"] = job["run"](), None
+                        if found:
+                            print(f"{found} {job['name']}")
+                    except RuntimeError as e:
+                        if str(e) != job["error"]:   # report a repeating problem once
+                            job["error"] = str(e)
+                            print(f"Cannot read {job['name']}: {job['error']}")
             last_retry = None
         except PermissionError:
             sys.exit("Permission denied. Run this from an elevated PowerShell.")

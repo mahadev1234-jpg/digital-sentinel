@@ -27,8 +27,9 @@ def main():
         open_log()
     load_key()
     import uvicorn
-    from . import api, notify
+    from . import api, notify, outgoing
     notify.start(api.day_alerts)
+    outgoing.start()
     uvicorn.run(api.app, host="127.0.0.1", port=8001, log_level="warning", access_log=False)
 
 if __name__ == "__main__":

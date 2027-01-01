@@ -6,7 +6,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth as accounts, backup, compliance, exposure, logons, notify, policy, report
+from . import auth as accounts, backup, compliance, exposure, logons, notify, outgoing, policy, report, signs
 from .blocking import history as block_history, listing, request_block, request_unblock
 from .core import connect
 from .detect import alerts
@@ -55,10 +55,15 @@ def external(rows):
 def failed_logons(since):
     return logons.recent(since, {str(a) for a in own_addresses()})
 
-def find_alerts(inbound, failures):
-    """Scan alerts plus failed logon alerts, which are compared with the scans."""
+def break_in_signs(since, failures):
+    return signs.recent(since, failures, {str(a) for a in own_addresses()})
+
+def find_alerts(inbound, failures, since):
+    """Everything worth reviewing, most serious first. Failed logons are compared with the scans."""
     scans = alerts(inbound)
-    return sorted(enrich(scans + logons.alerts(failures, scans)), key=lambda a: -a["score"])
+    found = enrich(scans + logons.alerts(failures, scans))
+    found += signs.alerts(break_in_signs(since, failures)) + outgoing.alerts(outgoing.recent(since))
+    return sorted(found, key=lambda a: -a["score"])
 
 @app.get("/")
 def page():
@@ -69,7 +74,7 @@ def day_alerts():
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     with connect() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=?", (since,))]
-    return find_alerts(list(external(rows)), failed_logons(since)), logons.state()["checked"]
+    return find_alerts(list(external(rows)), failed_logons(since), since), logons.state()["checked"]
 
 @app.post("/api/notify/test", dependencies=[Depends(auth)])
 def notify_test():
@@ -87,7 +92,7 @@ def overview():
     inbound = list(external(rows))
     return {"inbound": len(inbound), "sources": len({r["src_ip"] for r in inbound}),
             "blocked": sum(r["action"] == "DROP" for r in inbound),
-            "alerts": find_alerts(inbound, failed_logons(since)), "recent": inbound[:100],
+            "alerts": find_alerts(inbound, failed_logons(since), since), "recent": inbound[:100],
             "collector": logons.state()["checked"], **summarise(inbound, now)}
 
 @app.get("/api/network", dependencies=[Depends(auth)])
@@ -134,13 +139,41 @@ def recent_history():
     with connect() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM events WHERE ts>=?", (since,))]
     events, failures = list(external(rows)), failed_logons(since)
-    return events, failures, find_alerts(events, failures)
+    return events, failures, find_alerts(events, failures, since)
 
 @app.get("/api/logons", dependencies=[Depends(auth)])
 def logon_view():
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     rows = failed_logons(since)
     return {**logons.state(), "total": len(rows), "recent": rows[:50]}
+
+@app.get("/api/signs", dependencies=[Depends(auth)])
+def signs_view():
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    rows = [r for r in break_in_signs(since, failed_logons(since)) if r["kind"] != "Sign-in"]
+    return {**signs.state(), "recent": rows[:100]}
+
+class Switch(BaseModel):
+    on: bool
+
+@app.get("/api/outgoing", dependencies=[Depends(auth)])
+def outgoing_view():
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    rows = outgoing.recent(since)
+    programs = {}
+    for r in rows:
+        p = programs.setdefault(r["program"], {"program": r["program"], "addresses": set(), "last": r["last"], "checked": set(), "worst": None, "ip": None})
+        p["addresses"].add(r["ip"])
+        if r["score"] is not None:
+            p["checked"].add(r["ip"])
+            if p["worst"] is None or r["score"] > p["worst"]:
+                p["worst"], p["ip"] = r["score"], r["ip"]
+    return {"auto": outgoing.automatic(),
+            "programs": [{**p, "addresses": len(p["addresses"]), "checked": len(p["checked"])} for p in programs.values()]}
+
+@app.post("/api/outgoing/auto", dependencies=[Depends(auth)])
+def outgoing_auto(body: Switch):
+    return {"auto": outgoing.automatic(turn=body.on)}
 
 @app.get("/api/incidents", dependencies=[Depends(auth)])
 def incidents():
@@ -154,6 +187,12 @@ def incident_report(ip: str, kind: str = "Port scan"):
         raise HTTPException(404, "No such incident in the last 30 days")
     if kind == "Failed logons":
         return report.build_logons(alert, failures, system_servers(), cached(ip), block_history(ip))
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    if kind in signs.KINDS:
+        rows = [r for r in break_in_signs(since, failures) if r["kind"] == kind and r["src_ip"] == ip]
+        return report.build_signs(alert, rows, signs.KINDS[kind], system_servers(), block_history(ip))
+    if kind == outgoing.KIND:
+        return report.build_outgoing(alert, [r for r in outgoing.recent(since) if r["ip"] == ip], block_history(ip))
     return report.build(alert, events, system_servers(), audit(), cached(ip), block_history(ip))
 
 @app.get("/api/compliance", dependencies=[Depends(auth)])
